@@ -39,7 +39,16 @@ fn path() -> PathBuf {
 
 impl Cfg {
     pub fn load() -> Cfg {
-        std::fs::read_to_string(path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        let mut c: Cfg = std::fs::read_to_string(path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        c.renamed();
+        c
+    }
+
+    /// приставка имени файла, оставшаяся от старого названия (yami), становится нынешней: снимки назывались «yami-…»
+    fn renamed(&mut self) {
+        if self.prefix == "yami" {
+            self.prefix = Cfg::default().prefix;
+        }
     }
 
     pub fn save(&self) {
@@ -57,5 +66,20 @@ impl Cfg {
 
     pub fn instant(&self) -> bool {
         self.confirm == "instant"
+    }
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::Cfg;
+
+    #[test]
+    fn the_old_name_prefix_becomes_the_current_one() {
+        let mut c = Cfg { prefix: "yami".into(), ..Default::default() };
+        c.renamed();
+        assert_eq!(c.prefix, Cfg::default().prefix);
+        let mut mine = Cfg { prefix: "shot".into(), ..Default::default() };
+        mine.renamed();
+        assert_eq!(mine.prefix, "shot", "a prefix the person chose stays");
     }
 }
