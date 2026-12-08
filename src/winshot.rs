@@ -95,7 +95,13 @@ fn shoot(cfg: &Cfg, id: Option<u64>) -> Option<i32> {
     if cfg.notify {
         let summary = if saved.is_some() { crate::i18n::tr("скриншот сохранён") } else { crate::i18n::tr("скриншот в буфере обмена") };
         let body = saved.as_ref().map(|p| nemo_px::paths::pretty(p)).unwrap_or_default();
-        crate::notify::send(summary, &body, None, &[], 0);
+        // как у области и экрана: миниатюра снятого окна и кнопки «открыть», «в папке»
+        match crate::snap::thumb_of_png(&png) {
+            Some(thumb) => crate::snap::announce(summary, &body, &thumb, saved.clone()),
+            None => {
+                crate::notify::send(summary, &body, None, &[], 0);
+            }
+        }
     }
     Some(0)
 }
@@ -103,6 +109,16 @@ fn shoot(cfg: &Cfg, id: Option<u64>) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::picked_id;
+
+    /// снимок окна получает миниатюру для уведомления, как область и экран
+    #[test]
+    fn a_window_shot_gets_a_thumbnail() {
+        let mut png = vec![];
+        image::RgbaImage::from_pixel(944, 1028, image::Rgba([40, 40, 40, 255])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let t = crate::snap::thumb_of_png(&png).expect("a thumbnail");
+        assert!(t.w <= crate::notify::THUMB_W && t.h <= crate::notify::THUMB_H && t.w > 0);
+        assert!(crate::snap::thumb_of_png(b"not a png").is_none());
+    }
 
     #[test]
     fn the_picked_window_or_a_cancel() {

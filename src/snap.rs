@@ -800,23 +800,7 @@ impl App {
         }
         .to_string();
         let body = path.as_ref().map(|p| nemo_px::paths::pretty(p)).unwrap_or_default();
-        let open = crate::i18n::tr("открыть").to_string();
-        let folder = crate::i18n::tr("в папке").to_string();
-        self.work(move || {
-            let actions: Vec<(String, String)> = if path.is_some() { vec![("default".to_string(), open), ("folder".to_string(), folder)] } else { vec![] };
-            let picked = crate::notify::send(&summary, &body, Some(&thumb), &actions, 30);
-            let Some(p) = path else { return };
-            match picked.as_deref() {
-                Some("folder") => {
-                    let d = p.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                    let _ = std::process::Command::new("xdg-open").arg(d).spawn();
-                }
-                Some("default") => {
-                    let _ = std::process::Command::new("xdg-open").arg(p).spawn();
-                }
-                _ => {}
-            }
-        });
+        self.work(move || announce(&summary, &body, &thumb, path));
     }
 
     /// раз в тик: вспышка догорела — закрыть оверлей. Курсор в углу экрана — подождать, пока уйдёт
@@ -834,6 +818,30 @@ impl App {
             self.snap_close();
         }
     }
+}
+
+/// уведомление о готовом снимке — одно для области, экрана и окна: миниатюра, путь, кнопки «открыть» и «в папке»
+/// (ждёт нажатия до 30 с; вызывать в нити)
+pub(crate) fn announce(summary: &str, body: &str, thumb: &Img, path: Option<PathBuf>) {
+    let actions: Vec<(String, String)> = if path.is_some() { vec![("default".to_string(), crate::i18n::tr("открыть").to_string()), ("folder".to_string(), crate::i18n::tr("в папке").to_string())] } else { vec![] };
+    let picked = crate::notify::send(summary, body, Some(thumb), &actions, 30);
+    let Some(p) = path else { return };
+    match picked.as_deref() {
+        Some("folder") => {
+            let d = p.parent().map(|d| d.to_path_buf()).unwrap_or_default();
+            let _ = std::process::Command::new("xdg-open").arg(d).spawn();
+        }
+        Some("default") => {
+            let _ = std::process::Command::new("xdg-open").arg(p).spawn();
+        }
+        _ => {}
+    }
+}
+
+/// миниатюра для уведомления из готового PNG (снимок окна приходит от niri уже файлом)
+pub(crate) fn thumb_of_png(png: &[u8]) -> Option<Img> {
+    let img = image::load_from_memory(png).ok()?.to_rgba8();
+    Some(nemo_px::icons::fit_in(img, crate::notify::THUMB_W, crate::notify::THUMB_H))
 }
 
 /// записать в новый файл: имя занято — «имя-2.png», «имя-3.png»… (create_new: и другой процесс не перехватит)
