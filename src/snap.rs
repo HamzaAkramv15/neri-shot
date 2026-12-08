@@ -435,7 +435,12 @@ impl App {
         } else {
             match a {
                 "m:area" => sn.mode = Mode::Area,
-                "m:window" => sn.mode = Mode::Window,
+                "m:window" => {
+                    sn.mode = Mode::Window;
+                    if self.window_pick_instead() {
+                        return;
+                    }
+                }
                 "m:screen" => sn.mode = Mode::Screen,
                 "undo" => {
                     if let Some(m) = sn.marks.pop() {
@@ -565,6 +570,9 @@ impl App {
                     Mode::Screen => Mode::Area,
                 };
                 let m = sn.mode;
+                if self.window_pick_instead() {
+                    return;
+                }
                 self.snap_hint(match m {
                     Mode::Area => "область",
                     Mode::Window => "окно",
@@ -618,6 +626,9 @@ impl App {
                     sn.mode = Mode::Screen;
                 } else if raw == 17 {
                     sn.mode = Mode::Window;
+                    if self.window_pick_instead() {
+                        return;
+                    }
                 }
             }
         }

@@ -102,6 +102,8 @@ pub struct App {
     ticking: bool,
     /// замок «оверлей открыт»: второй запуск закрывает первый (main.rs)
     lock: Option<std::fs::File>,
+    /// оверлей закрыт ради выбора окна щелчком (режим «окно» без известных окон)
+    pick_after: bool,
 }
 
 /// монитор с фокусом: niri знает точно; у других композиторов берётся первый
@@ -165,6 +167,7 @@ pub fn run(mode: Mode, delay: u32, look: Look, cfg: crate::cfg::Cfg, lock: Optio
         closing: false,
         ticking: false,
         lock,
+        pick_after: false,
     };
     // имена мониторов приходят первым обходом реестра
     for _ in 0..2 {
@@ -191,6 +194,11 @@ pub fn run(mode: Mode, delay: u32, look: Look, cfg: crate::cfg::Cfg, lock: Optio
         if app.closing && app.pending == 0 {
             break;
         }
+    }
+    // режим «окно» в оверлее: оверлей закрыт, окно выбирают щелчком через niri
+    if app.pick_after {
+        drop(app);
+        return crate::winshot::pick(&crate::cfg::Cfg::load()).unwrap_or(1);
     }
     0
 }
@@ -242,6 +250,18 @@ impl App {
     }
 
     /// закрыть оверлей; процесс выйдет, когда кончится работа в нитях
+    /// режим «окно»: если оверлей не знает, где окна (niri не отдаёт положение плиток), он не снимает
+    /// весь монитор вместо окна, а закрывается и даёт выбрать окно щелчком (winshot::pick). true — закрылся
+    pub fn window_pick_instead(&mut self) -> bool {
+        let unknown = self.snap.as_ref().is_some_and(|sn| sn.mode == Mode::Window && sn.wins.is_empty());
+        if unknown && crate::winshot::available() {
+            self.pick_after = true;
+            self.snap_close();
+            return true;
+        }
+        false
+    }
+
     pub fn snap_close(&mut self) {
         self.snap = None;
         self.surfs.clear();

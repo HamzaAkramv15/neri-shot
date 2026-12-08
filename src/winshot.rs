@@ -16,14 +16,49 @@ fn clipboard_png() -> Option<Vec<u8>> {
     (o.status.success() && o.stdout.starts_with(b"\x89PNG")).then_some(o.stdout)
 }
 
-/// один снимок окна; Some(код выхода), если этим путём всё сделано
-pub fn run(cfg: &Cfg) -> Option<i32> {
-    if std::env::var_os("NIRI_SOCKET").is_none() || find_exe("niri").is_none() || find_exe("wl-paste").is_none() {
+/// niri, wl-paste и сеанс niri на месте
+pub fn available() -> bool {
+    std::env::var_os("NIRI_SOCKET").is_some() && find_exe("niri").is_some() && find_exe("wl-paste").is_some()
+}
+
+/// номер окна из ответа `niri msg -j pick-window`: окно или null (Esc — выбор отменён)
+pub(crate) fn picked_id(json: &[u8]) -> Option<u64> {
+    serde_json::from_slice::<serde_json::Value>(json).ok()?.get("id")?.as_u64()
+}
+
+/// снимок окна, по которому щёлкнут: niri сам показывает перекрестие и ждёт щелчка (Esc — отмена).
+/// Оверлей своих окон не видит (niri не отдаёт положение окон в ленте), поэтому режим «окно» идёт сюда,
+/// а не снимает весь монитор. Some(0) и при отмене: отменить — не ошибка
+pub fn pick(cfg: &Cfg) -> Option<i32> {
+    if !available() {
         return None;
     }
+    let o = Command::new("niri").args(["msg", "-j", "pick-window"]).stderr(Stdio::null()).output().ok()?;
+    if !o.status.success() {
+        return None;
+    }
+    match picked_id(&o.stdout) {
+        Some(id) => shoot(cfg, Some(id)),
+        None => Some(0),
+    }
+}
+
+/// один снимок окна в фокусе; Some(код выхода), если этим путём всё сделано
+pub fn run(cfg: &Cfg) -> Option<i32> {
+    if !available() {
+        return None;
+    }
+    shoot(cfg, None)
+}
+
+fn shoot(cfg: &Cfg, id: Option<u64>) -> Option<i32> {
     let before = clipboard_png();
+    let mut args: Vec<String> = ["msg", "action", "screenshot-window", "--write-to-disk", "false", "--show-pointer", "false"].map(String::from).to_vec();
+    if let Some(id) = id {
+        args.extend(["--id".to_string(), id.to_string()]);
+    }
     let ok = Command::new("niri")
-        .args(["msg", "action", "screenshot-window", "--write-to-disk", "false", "--show-pointer", "false"])
+        .args(&args)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -63,4 +98,16 @@ pub fn run(cfg: &Cfg) -> Option<i32> {
         crate::notify::send(summary, &body, None, &[], 0);
     }
     Some(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::picked_id;
+
+    #[test]
+    fn the_picked_window_or_a_cancel() {
+        assert_eq!(picked_id(br#"{"id":42,"title":"x","app_id":"kitty"}"#), Some(42));
+        assert_eq!(picked_id(b"null"), None, "Esc: nothing picked");
+        assert_eq!(picked_id(b""), None);
+    }
 }
