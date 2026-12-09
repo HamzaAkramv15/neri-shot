@@ -57,6 +57,7 @@ binds {
 
 ```sh
 neri-shot [area|window|screen] [--delay SECONDS]   # a second start closes the open overlay
+neri-shot pick                                     # the colour picker (Super+/ in neri): see below
 neri-shot ocr FILE                                 # the text of a picture to stdout
 neri-shot shot -o DIR                              # the overlay as PNG without Wayland
 ```
@@ -118,3 +119,8 @@ and has a «screenshots» settings tab for `shot.json`.
 MIT
 
 Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`.
+
+## Colour picker (`neri-shot pick`)
+
+The frozen screen, undimmed, with the dashed crosshair and a 17×17 magnifying grid (the middle pixel marked, the colour and the coordinates under it). **Click** or **Enter** picks the colour under the pointer and copies it; **Tab** changes the format (hex, rgb, hsl) and the choice is remembered; the **arrows** move the point by one pixel (**Shift**: ten) for an exact pick; the last twelve picks are in a strip at the bottom (click, or **1–9**, copies one again) with the contrast of the newest against the one before (WCAG ratio and level); **A** makes the newest the accent colour of the desktop (`neri-shell config set accent`); **Esc** or the right button leaves. The history is `~/.local/state/neri/colorpick.json`.
+

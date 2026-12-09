@@ -107,6 +107,11 @@ include!("i18n_uk.rs");
 include!("i18n_pl.rs");
 
 const PAIRS: &[(&str, &str)] = &[
+    ("щёлк — цвет · Tab — формат · стрелки — по пикселю · A — акцентом · Esc — выход", "click — pick a colour · Tab — format · arrows — by a pixel · A — as accent · Esc — leave"),
+    ("акцентом", "as accent"),
+    ("скопировано {}", "copied {}"),
+    ("контраст с прошлым {:.1}:1 {}", "contrast with the last {:.1}:1 {}"),
+    ("акцент рабочего стола: {}", "the desktop's accent: {}"),
     ("QR-код", "QR code"),
     ("QR-код в буфер", "QR code to clipboard"),
     ("QR-код не найден", "no QR code found"),

@@ -153,6 +153,16 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
         ui.anim = true;
         return;
     }
+    // пипетка: экран как есть, без вуали (цвета не искажаются); перекрестье, лупа, лента выбранных
+    if let Some(pk) = &sn.pick {
+        let ptr = pk.at.or_else(|| sn.ptr.as_ref().filter(|p| p.0 == out).map(|p| (p.1, p.2)));
+        crate::pick::draw(ui, pk, ptr, img, w, h);
+        ui.zone(R::new(0, 0, w, h), Act::Block, Cur::Pointer);
+        if let Some(bg) = ui.zones.pop() {
+            ui.zones.insert(0, bg);
+        }
+        return;
+    }
     let sel = sn.cur_sel(out);
     let veil = t.bg.alpha(0.52);
     match sel {
@@ -315,6 +325,7 @@ pub(crate) fn top_bar(ui: &mut Ui, sn: &Snap, w: i32) {
         Mode::Area => "тяни — выделить · enter — весь экран · esc — отмена",
         Mode::Window => "щёлкни по окну · enter — окно под курсором · esc — отмена",
         Mode::Screen => "щёлкни или enter — весь монитор · esc — отмена",
+        Mode::Pick => "",
     };
     let hw = ui.w(PX, hint) + 24;
     let hr = R::new((w - hw) / 2, r.bottom() + 8, hw, 24);

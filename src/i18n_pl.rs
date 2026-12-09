@@ -1,6 +1,11 @@
 // Polski. Keys are the English reference labels; a label missing here shows in English.
 #[rustfmt::skip]
 const PL: &[(&str, &str)] = &[
+    ("click — pick a colour · Tab — format · arrows — by a pixel · A — as accent · Esc — leave", "klik — kolor · Tab — format · strzałki — co piksel · A — jako akcent · Esc — wyjście"),
+    ("as accent", "jako akcent"),
+    ("copied {}", "skopiowano {}"),
+    ("contrast with the last {:.1}:1 {}", "kontrast z ostatnim {:.1}:1 {}"),
+    ("the desktop's accent: {}", "akcent pulpitu: {}"),
     ("QR code", "kod QR"),
     ("QR code to clipboard", "kod QR do schowka"),
     ("area", "obszar"),

@@ -1,6 +1,8 @@
 // Brazilian Portuguese. Keys are the English reference labels.
 #[rustfmt::skip]
 const PT_BR: &[(&str, &str)] = &[
+    ("click — pick a colour · Tab — format · arrows — by a pixel · A — as accent · Esc — leave", "clique — cor · Tab — formato · setas — de um pixel · A — como destaque · Esc — sair"),
+    ("as accent", "como destaque"),
     ("QR code", "Código QR"),
     ("QR code to clipboard", "Código QR para a área de transferência"),
     ("area", "área"),

@@ -287,6 +287,7 @@ impl App {
             Mode::Area => "area",
             Mode::Window => "window",
             Mode::Screen => "screen",
+            Mode::Pick => "pick",
         };
         let _ = std::process::Command::new(neri_px::paths::self_exe()).args([m, "--delay", &d.to_string()]).spawn();
     }

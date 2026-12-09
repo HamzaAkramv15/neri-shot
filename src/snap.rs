@@ -18,6 +18,8 @@ pub enum Mode {
     Area,
     Window,
     Screen,
+    /// пипетка: `neri-shot pick` (pick.rs)
+    Pick,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -82,6 +84,8 @@ pub struct Snap {
     /// есть tesseract / zbarimg: кнопки «текст» и «QR» в панели
     pub ocr: bool,
     pub qr: bool,
+    /// пипетка (`neri-shot pick`): формат, история, точка стрелок
+    pub pick: Option<crate::pick::PickState>,
 }
 
 impl Snap {
@@ -146,6 +150,7 @@ impl Snap {
             hint: None,
             ocr: true,
             qr: true,
+            pick: None,
         }
     }
 }
@@ -235,7 +240,7 @@ impl App {
             return;
         }
         let outs: Vec<String> = imgs.keys().cloned().collect();
-        let mut sn = Snap { imgs: imgs.into_iter().map(|(k, v)| (k, Rc::new(v))).collect(), mode, sel: None, drag: None, tool: Tool::Select, color: 0, size: 4, marks: vec![], redo: vec![], ptr: None, flash: None, wins, busy: false, hint: None, ocr: neri_px::paths::find_exe("tesseract").is_some(), qr: neri_px::paths::find_exe("zbarimg").is_some() };
+        let mut sn = Snap { imgs: imgs.into_iter().map(|(k, v)| (k, Rc::new(v))).collect(), mode, sel: None, drag: None, tool: Tool::Select, color: 0, size: 4, marks: vec![], redo: vec![], ptr: None, flash: None, wins, busy: false, hint: None, ocr: neri_px::paths::find_exe("tesseract").is_some(), qr: neri_px::paths::find_exe("zbarimg").is_some(), pick: (mode == Mode::Pick).then(crate::pick::PickState::load) };
         let focus = self.focus_out(&outs);
         if mode == Mode::Screen {
             let (w, h) = self.output_size(&focus);
@@ -282,6 +287,28 @@ impl App {
         }
         sn.ptr = Some((out.clone(), xi, yi));
         self.dirty();
+        // пипетка: щелчок — цвет под курсором; правая кнопка — выход; движение возвращает точку мыши
+        if self.snap.as_ref().is_some_and(|s| s.pick.is_some()) {
+            match kind {
+                0 => {
+                    if let Some(pk) = self.snap.as_mut().and_then(|s| s.pick.as_mut()) {
+                        pk.at = None;
+                    }
+                }
+                1 => {
+                    if on_btn {
+                        return false;
+                    }
+                    if button == 0x111 {
+                        self.snap_close();
+                    } else {
+                        self.pick_here();
+                    }
+                }
+                _ => {}
+            }
+            return true;
+        }
         let Some(sn) = &mut self.snap else { return false };
         match kind {
             // движение
@@ -422,6 +449,9 @@ impl App {
     }
 
     pub fn snap_btn(&mut self, a: &str) {
+        if a.starts_with("pick:") {
+            return self.pick_btn(a);
+        }
         let Some(sn) = &mut self.snap else { return };
         if let Some(t) = TOOLS.iter().find(|t| t.2 == a) {
             sn.tool = t.0;
@@ -509,6 +539,9 @@ impl App {
     }
 
     pub fn snap_key(&mut self, e: &KeyEvent) {
+        if self.pick_key(e) {
+            return;
+        }
         let (ctrl, shift) = (self.mods.ctrl, self.mods.shift);
         let ptr_w = self.snap.as_ref().and_then(|s| s.ptr.as_ref()).map(|p| self.output_size(&p.0).0).unwrap_or(1);
         let Some(sn) = &mut self.snap else { return };
@@ -567,7 +600,7 @@ impl App {
                 sn.mode = match sn.mode {
                     Mode::Area => Mode::Window,
                     Mode::Window => Mode::Screen,
-                    Mode::Screen => Mode::Area,
+                    Mode::Screen | Mode::Pick => Mode::Area,
                 };
                 let m = sn.mode;
                 if self.window_pick_instead() {
@@ -576,7 +609,7 @@ impl App {
                 self.snap_hint(match m {
                     Mode::Area => "область",
                     Mode::Window => "окно",
-                    Mode::Screen => "экран",
+                    Mode::Screen | Mode::Pick => "экран",
                 });
             }
             _ if ctrl => match raw {

@@ -1,6 +1,11 @@
 // Українська. Keys are the English reference labels; a label missing here shows in English.
 #[rustfmt::skip]
 const UK: &[(&str, &str)] = &[
+    ("click — pick a colour · Tab — format · arrows — by a pixel · A — as accent · Esc — leave", "клік — колір · Tab — формат · стрілки — по пікселю · A — акцентом · Esc — вихід"),
+    ("as accent", "акцентом"),
+    ("copied {}", "скопійовано {}"),
+    ("contrast with the last {:.1}:1 {}", "контраст з попереднім {:.1}:1 {}"),
+    ("the desktop's accent: {}", "акцент стільниці: {}"),
     ("QR code", "QR-код"),
     ("QR code to clipboard", "QR-код у буфер"),
     ("area", "область"),

@@ -6,6 +6,7 @@
 //   neri-shot ocr ФАЙЛ                 текст с картинки
 //   neri-shot shot [-o ПАПКА] [--lang en]   снимки оверлея в PNG без Wayland
 
+mod pick;
 mod setup;
 mod app;
 mod cfg;
@@ -52,6 +53,7 @@ fn main() {
                 std::process::exit(ocr::cli(&args[1..]));
             }
             "area" => mode = Mode::Area,
+            "pick" => mode = Mode::Pick,
             "window" => mode = Mode::Window,
             "screen" => mode = Mode::Screen,
             "--delay" => delay = it.next().and_then(|d| d.parse().ok()).unwrap_or(0),
@@ -131,8 +133,12 @@ fn shot(args: &[String]) -> i32 {
     let mut ic = icons::Icons::new("");
     let t0 = std::time::Instant::now();
     let mut bad = 0;
-    for (name, edit) in [("pick", false), ("edit", true)] {
-        let sn = snap::Snap::mock(w, h, edit, &look.theme, frame_px.clone());
+    for (name, edit) in [("pick", false), ("edit", true), ("colour", false)] {
+        let mut sn = snap::Snap::mock(w, h, edit, &look.theme, frame_px.clone());
+        // пипетка: лента выбранных, формат, надпись «скопировано»
+        if name == "colour" {
+            sn.pick = Some(pick::PickState { fmt: pick::Fmt::Hex, history: vec![0x7e82a8, 0xc82828, 0x1a1622, 0xeceaf2, 0x3a9fd0], at: None, note: Some(("copied #7e82a8".into(), std::time::Instant::now())) });
+        }
         let mut buf = vec![0u32; (w * h) as usize];
         let mut ui = ui::Ui { cv: gfx::Canvas::new(&mut buf, w, h), f: &mut fonts, ic: &mut ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: false, tr: i18n::tr };
         draw::draw(&mut ui, &sn, true, t0, "", w, h);
