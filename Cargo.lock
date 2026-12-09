@@ -669,6 +669,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
+name = "jpeg-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00810f1d8b74be64b13dbf3db89ac67740615d6c891f0e7b6179326533011a07"
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -764,13 +770,14 @@ dependencies = [
 
 [[package]]
 name = "neri-px"
-version = "3.3.0"
-source = "git+https://github.com/HamzaAkramv15/neri?tag=px-v3.3.0#d3a0aaee41885cbeceee0b70e81e25df41450966"
+version = "3.3.1"
+source = "git+https://github.com/HamzaAkramv15/neri?tag=px-v3.3.1#6eda9c48f3d21aa3b833aac78c73689b7fc83dea"
 dependencies = [
  "ab_glyph",
  "accesskit",
  "accesskit_unix",
  "image",
+ "jpeg-decoder",
  "libc",
  "resvg",
  "serde",
