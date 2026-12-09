@@ -257,7 +257,16 @@ impl crate::app::App {
     fn pick_target(&self) -> Option<(String, i32, i32, i32, i32)> {
         let sn = self.snap.as_ref()?;
         let pk = sn.pick.as_ref()?;
-        let (out, px, py) = sn.ptr.clone().or_else(|| sn.imgs.keys().next().map(|o| (o.clone(), 0, 0)))?;
+        // no pointer event yet (Enter right after the start): the middle of the first screen, not its corner
+        let first = sn.imgs.keys().next().cloned();
+        let (out, px, py) = match sn.ptr.clone() {
+            Some(p) => p,
+            None => {
+                let o = first?;
+                let (w, h) = self.output_size(&o);
+                (o, w / 2, h / 2)
+            }
+        };
         let (w, h) = self.output_size(&out);
         let (x, y) = pk.at.unwrap_or((px, py));
         Some((out, x.clamp(0, w - 1), y.clamp(0, h - 1), w, h))
