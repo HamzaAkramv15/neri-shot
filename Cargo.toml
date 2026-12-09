@@ -1,6 +1,6 @@
 [package]
 name = "neri-shot"
-version = "3.4.0"
+version = "3.4.3"
 edition = "2021"
 description = "Screenshot tool for Wayland: freeze the screen, select, mark up, copy, save, read text and QR"
 license = "MIT"

@@ -787,7 +787,7 @@ dependencies = [
 
 [[package]]
 name = "neri-shot"
-version = "3.4.0"
+version = "3.4.3"
 dependencies = [
  "blocking",
  "calloop",
