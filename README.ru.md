@@ -1,15 +1,15 @@
-# nemo-shot
+# neri-shot
 
 [English](README.md) · Русский
 
 Скриншоты для Wayland: экран замирает, ты выделяешь, размечаешь, копируешь или сохраняешь, читаешь
 с него текст или QR-код. Работает в любом композиторе с layer-shell и screencopy (niri, Hyprland,
-Sway, river, KDE). Часть рабочего стола [Nemo](https://github.com/HamzaAkramv15/nemo), которая работает
-и сама по себе: шелл nemo не нужен.
+Sway, river, KDE). Часть рабочего стола [Neri](https://github.com/HamzaAkramv15/neri), которая работает
+и сама по себе: шелл neri не нужен.
 
-| нейтральный вид (`plain`) | пиксельный вид (`nemo`) |
+| нейтральный вид (`plain`) | пиксельный вид (`neri`) |
 |---|---|
-| ![nemo-shot в нейтральном виде](.github/assets/plain.png) | ![nemo-shot в пиксельном виде](.github/assets/pixel.png) |
+| ![neri-shot в нейтральном виде](.github/assets/plain.png) | ![neri-shot в пиксельном виде](.github/assets/pixel.png) |
 
 ## Что умеет
 
@@ -20,7 +20,7 @@ Sway, river, KDE). Часть рабочего стола [Nemo](https://github.
 - Пипетка с лупой: цвет под курсором как `#rrggbb` в буфер обмена.
 - Текст из выделения (tesseract, английский и русский на одной картинке) и QR-коды (zbar) в буфер
   обмена.
-- Скопировать, сохранить в папку или «сохранить как» через диалог nemo-files (или zenity);
+- Скопировать, сохранить в папку или «сохранить как» через диалог neri-files (или zenity);
   уведомление с миниатюрой и кнопками «открыть» и «папка».
 
 ## Установка
@@ -28,20 +28,20 @@ Sway, river, KDE). Часть рабочего стола [Nemo](https://github.
 **Один файл** (x86_64, glibc 2.34 или новее), а также `grim` и `wl-clipboard` из твоего дистрибутива:
 
 ```sh
-curl -LO https://github.com/HamzaAkramv15/nemo/releases/latest/download/nemo-shot
-chmod +x nemo-shot
-./nemo-shot install
+curl -LO https://github.com/HamzaAkramv15/neri/releases/latest/download/neri-shot
+chmod +x neri-shot
+./neri-shot install
 ```
 
 Без Rust и root. `install` спросит язык и вид, покажет, что изменит, и запишет в `~/.local` только
 после твоего «да» (`--yes` берёт ответы по умолчанию).
 
-**Из исходников** (Rust 1.89 или новее): `git clone https://github.com/HamzaAkramv15/nemo-shot`, затем
-`cargo build --release --locked` и `target/release/nemo-shot install`. Библиотека рисования nemo-px
-приходит при сборке из репозитория [Nemo](https://github.com/HamzaAkramv15/nemo).
+**Из исходников** (Rust 1.89 или новее): `git clone https://github.com/HamzaAkramv15/neri-shot`, затем
+`cargo build --release --locked` и `target/release/neri-shot install`. Библиотека рисования neri-px
+приходит при сборке из репозитория [Neri](https://github.com/HamzaAkramv15/neri).
 
-`nemo-shot deps` — что берётся из системы: grim и wl-clipboard; по желанию tesseract с данными `eng`
-и `rus` (текст), zbar (QR), nemo-files или zenity («сохранить как»). `nemo-shot uninstall` убирает
+`neri-shot deps` — что берётся из системы: grim и wl-clipboard; по желанию tesseract с данными `eng`
+и `rus` (текст), zbar (QR), neri-files или zenity («сохранить как»). `neri-shot uninstall` убирает
 всё обратно.
 
 ## Как пользоваться
@@ -50,15 +50,15 @@ chmod +x nemo-shot
 
 ```kdl
 binds {
-    Print { spawn "nemo-shot"; }
-    Shift+Print { spawn "nemo-shot" "screen"; }
+    Print { spawn "neri-shot"; }
+    Shift+Print { spawn "neri-shot" "screen"; }
 }
 ```
 
 ```sh
-nemo-shot [area|window|screen] [--delay СЕКУНДЫ]   # второй запуск закрывает открытый оверлей
-nemo-shot ocr ФАЙЛ                                 # текст с картинки в stdout
-nemo-shot shot -o ПАПКА                            # оверлей в PNG без Wayland
+neri-shot [area|window|screen] [--delay СЕКУНДЫ]   # второй запуск закрывает открытый оверлей
+neri-shot ocr ФАЙЛ                                 # текст с картинки в stdout
+neri-shot shot -o ПАПКА                            # оверлей в PNG без Wayland
 ```
 
 | Клавиши | |
@@ -73,7 +73,7 @@ nemo-shot shot -o ПАПКА                            # оверлей в PNG 
 
 ## Настройки
 
-`~/.config/nemo/shot.json`:
+`~/.config/neri/shot.json`:
 
 | Ключ | По умолчанию | Что |
 |---|---|---|
@@ -83,7 +83,7 @@ nemo-shot shot -o ПАПКА                            # оверлей в PNG 
 | `loupe` | `true` | лупа рядом с курсором |
 | `notify` | `true` | уведомление с картинкой |
 | `delay` | `3` | секунды кнопки-таймера ◷ |
-| `prefix` | `nemo` | начало имени файла |
+| `prefix` | `neri` | начало имени файла |
 | `recordAudio` | `off` | звук записи экрана: `off`, `mic` (микрофон по умолчанию), `system` (то, что играет) |
 | `recordDir` | `` | папка записей экрана; пусто — `~/Videos` |
 | `recordFps` | `0` | частота кадров записи: `0` — как у экрана, `30` или `60` |
@@ -95,12 +95,12 @@ nemo-shot shot -o ПАПКА                            # оверлей в PNG 
 
 | Файл | Что |
 |---|---|
-| `~/.config/nemo/style.json` | вид всех программ nemo: тема пишется один раз, все её берут |
-| `~/.config/nemo/style.shot.json` | чем nemo-shot отличается (только эти ключи) |
+| `~/.config/neri/style.json` | вид всех программ neri: тема пишется один раз, все её берут |
+| `~/.config/neri/style.shot.json` | чем neri-shot отличается (только эти ключи) |
 
 | Ключ | Значения |
 |---|---|
-| `preset` | `plain` (нейтральный) или `nemo` (пиксель-арт: целые пиксели, углы с вырезом, шрифт Tiny5 внутри бинаря) |
+| `preset` | `plain` (нейтральный) или `neri` (пиксель-арт: целые пиксели, углы с вырезом, шрифт Tiny5 внутри бинаря) |
 | `palette`, `accent` | `blood`, `ash`, `sakura`, `amber`, `venom`, `ice`, `dusk`; или любой `#rrggbb`: остальная палитра строится от него |
 | `light` | `true` или `false`; нет ключа — как в системе |
 | `corners`, `radius` | `notch`, `round` или `square`; радиус в пикселях |
@@ -110,11 +110,11 @@ nemo-shot shot -o ПАПКА                            # оверлей в PNG 
 | `colors` | любой из `bg panel surface surfaceHi codeBg border dim accent deep glow bright selection text textDim textFaint onAccent textHi ok warn` |
 | `lang` | `ru`, `en`, `pt-BR`, `es`, `de`, `fr`, `uk`, `pl`; пусто — как в системе |
 
-Оверлей читает их при каждом запуске. В рабочем столе nemo `style.json` пишет сам шелл, а для
+Оверлей читает их при каждом запуске. В рабочем столе neri `style.json` пишет сам шелл, а для
 `shot.json` есть вкладка настроек «скриншоты».
 
 ## Лицензия
 
 MIT
 
-Запись экрана: кнопка **запись** в верхней панели оверлея (пишет выделенную область или весь монитор; та же кнопка останавливает) или `nemo-shot record [screen|area] [--audio]`; шелл вешает `Shift+Print`. Нужен `wf-recorder`; видео — в `~/Videos`.
+Запись экрана: кнопка **запись** в верхней панели оверлея (пишет выделенную область или весь монитор; та же кнопка останавливает) или `neri-shot record [screen|area] [--audio]`; шелл вешает `Shift+Print`. Нужен `wf-recorder`; видео — в `~/Videos`.

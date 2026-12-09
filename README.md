@@ -1,15 +1,15 @@
-# nemo-shot
+# neri-shot
 
 English · [Русский](README.ru.md)
 
 A screenshot tool for Wayland: the screen freezes, you select, mark up, copy or save, read the text
 or a QR code off it. Works on any compositor with layer-shell and screencopy (niri, Hyprland, Sway,
-river, KDE). Part of the [Nemo](https://github.com/HamzaAkramv15/nemo) desktop, and works on its own:
-no nemo shell needed.
+river, KDE). Part of the [Neri](https://github.com/HamzaAkramv15/neri) desktop, and works on its own:
+no neri shell needed.
 
-| neutral look (`plain`) | pixel look (`nemo`) |
+| neutral look (`plain`) | pixel look (`neri`) |
 |---|---|
-| ![nemo-shot in the neutral look](.github/assets/plain.png) | ![nemo-shot in the pixel look](.github/assets/pixel.png) |
+| ![neri-shot in the neutral look](.github/assets/plain.png) | ![neri-shot in the pixel look](.github/assets/pixel.png) |
 
 ## What it does
 
@@ -20,7 +20,7 @@ no nemo shell needed.
 - A colour picker with a loupe: the colour under the cursor as `#rrggbb` into the clipboard.
 - Text from the selection (tesseract, English and Russian on the same picture) and QR codes (zbar)
   into the clipboard.
-- Copy, save into a folder, or «save as» through nemo-files' dialog (or zenity); a notification with
+- Copy, save into a folder, or «save as» through neri-files' dialog (or zenity); a notification with
   a thumbnail and «open» and «folder» buttons.
 
 ## Install
@@ -28,20 +28,20 @@ no nemo shell needed.
 **One file** (x86_64, glibc 2.34 or newer) and `grim` and `wl-clipboard` from your distribution:
 
 ```sh
-curl -LO https://github.com/HamzaAkramv15/nemo/releases/latest/download/nemo-shot
-chmod +x nemo-shot
-./nemo-shot install
+curl -LO https://github.com/HamzaAkramv15/neri/releases/latest/download/neri-shot
+chmod +x neri-shot
+./neri-shot install
 ```
 
 No Rust and no root. `install` asks the language and the look, lists what it will change and writes
 into `~/.local` only after your yes (`--yes` takes the defaults).
 
-**From source** (Rust 1.89 or newer): `git clone https://github.com/HamzaAkramv15/nemo-shot`, then
-`cargo build --release --locked` and `target/release/nemo-shot install`. The drawing library,
-nemo-px, comes with the build from the [Nemo](https://github.com/HamzaAkramv15/nemo) repository.
+**From source** (Rust 1.89 or newer): `git clone https://github.com/HamzaAkramv15/neri-shot`, then
+`cargo build --release --locked` and `target/release/neri-shot install`. The drawing library,
+neri-px, comes with the build from the [Neri](https://github.com/HamzaAkramv15/neri) repository.
 
-`nemo-shot deps` lists what it uses: grim and wl-clipboard; optional tesseract with the `eng` and
-`rus` data (text), zbar (QR), nemo-files or zenity («save as»). `nemo-shot uninstall` takes
+`neri-shot deps` lists what it uses: grim and wl-clipboard; optional tesseract with the `eng` and
+`rus` data (text), zbar (QR), neri-files or zenity («save as»). `neri-shot uninstall` takes
 everything back.
 
 ## Use
@@ -50,15 +50,15 @@ Bind it to a key in your compositor, for example in niri:
 
 ```kdl
 binds {
-    Print { spawn "nemo-shot"; }
-    Shift+Print { spawn "nemo-shot" "screen"; }
+    Print { spawn "neri-shot"; }
+    Shift+Print { spawn "neri-shot" "screen"; }
 }
 ```
 
 ```sh
-nemo-shot [area|window|screen] [--delay SECONDS]   # a second start closes the open overlay
-nemo-shot ocr FILE                                 # the text of a picture to stdout
-nemo-shot shot -o DIR                              # the overlay as PNG without Wayland
+neri-shot [area|window|screen] [--delay SECONDS]   # a second start closes the open overlay
+neri-shot ocr FILE                                 # the text of a picture to stdout
+neri-shot shot -o DIR                              # the overlay as PNG without Wayland
 ```
 
 | Keys | |
@@ -73,7 +73,7 @@ nemo-shot shot -o DIR                              # the overlay as PNG without 
 
 ## Settings
 
-`~/.config/nemo/shot.json`:
+`~/.config/neri/shot.json`:
 
 | Key | Default | What |
 |---|---|---|
@@ -83,7 +83,7 @@ nemo-shot shot -o DIR                              # the overlay as PNG without 
 | `loupe` | `true` | the magnifier next to the cursor |
 | `notify` | `true` | a notification with the picture |
 | `delay` | `3` | the seconds of the ◷ timer button |
-| `prefix` | `nemo` | the start of the file name |
+| `prefix` | `neri` | the start of the file name |
 | `recordAudio` | `off` | sound of screen recordings: `off`, `mic` (default microphone), `system` (what is playing) |
 | `recordDir` | `` | folder of screen recordings; empty: `~/Videos` |
 | `recordFps` | `0` | recording frame rate: `0` as the screen, `30` or `60` |
@@ -95,12 +95,12 @@ light or dark as your system is set. Every part of it can be changed in two file
 
 | File | What |
 |---|---|
-| `~/.config/nemo/style.json` | the look of every nemo program: write a theme once, all of them take it |
-| `~/.config/nemo/style.shot.json` | what nemo-shot does differently (only those keys) |
+| `~/.config/neri/style.json` | the look of every neri program: write a theme once, all of them take it |
+| `~/.config/neri/style.shot.json` | what neri-shot does differently (only those keys) |
 
 | Key | Values |
 |---|---|
-| `preset` | `plain` (neutral) or `nemo` (pixel art: whole pixels, notched corners, the Tiny5 font inside the binary) |
+| `preset` | `plain` (neutral) or `neri` (pixel art: whole pixels, notched corners, the Tiny5 font inside the binary) |
 | `palette`, `accent` | `blood`, `ash`, `sakura`, `amber`, `venom`, `ice`, `dusk`; or any `#rrggbb`: the rest of the palette is made from it |
 | `light` | `true` or `false`; absent: as the system |
 | `corners`, `radius` | `notch`, `round` or `square`; the radius in pixels |
@@ -110,11 +110,11 @@ light or dark as your system is set. Every part of it can be changed in two file
 | `colors` | any of `bg panel surface surfaceHi codeBg border dim accent deep glow bright selection text textDim textFaint onAccent textHi ok warn` |
 | `lang` | `ru`, `en`, `pt-BR`, `es`, `de`, `fr`, `uk`, `pl`; empty: as the system |
 
-The overlay reads them at every start. Inside the nemo desktop the shell writes `style.json` itself
+The overlay reads them at every start. Inside the neri desktop the shell writes `style.json` itself
 and has a «screenshots» settings tab for `shot.json`.
 
 ## License
 
 MIT
 
-Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `nemo-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`.
+Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`.

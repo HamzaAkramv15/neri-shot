@@ -1,4 +1,4 @@
-// Запись экрана: `nemo-shot record [screen|area] [--audio] [--delay СЕК]` начинает, повторный `nemo-shot record` (или `record stop`)
+// Запись экрана: `neri-shot record [screen|area] [--audio] [--delay СЕК]` начинает, повторный `neri-shot record` (или `record stop`)
 // заканчивает. Пишет wf-recorder (тот же screencopy, что у grim): видео в папку снимков, в имени .mp4. Выбор области — slurp, если он есть.
 
 use crate::cfg::Cfg;
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn state_file() -> PathBuf {
-    PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into())).join("nemo-record.pid")
+    PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into())).join("neri-record.pid")
 }
 
 fn alive(pid: i32) -> bool {
@@ -31,9 +31,9 @@ fn say(summary: &str, body: &str) {
 fn out_dir(cfg: &Cfg) -> PathBuf {
     let d = cfg.record_dir.trim();
     if d.is_empty() {
-        nemo_px::paths::home().join("Videos")
+        neri_px::paths::home().join("Videos")
     } else {
-        nemo_px::paths::expand(d)
+        neri_px::paths::expand(d)
     }
 }
 
@@ -63,7 +63,7 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
             "--output" => output = it.next().cloned(),
             "--region" => region = it.next().cloned(),
             other => {
-                eprintln!("nemo-shot record: unknown argument: {other}");
+                eprintln!("neri-shot record: unknown argument: {other}");
                 return 2;
             }
         }
@@ -86,7 +86,7 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
         say(select("запись не идёт", "no recording in progress"), "");
         return 1;
     }
-    if !nemo_px::paths::find_exe("wf-recorder").is_some() {
+    if !neri_px::paths::find_exe("wf-recorder").is_some() {
         say(select("запись экрана не установлена", "screen recording is not installed"), select("нужна программа wf-recorder (sudo dnf install wf-recorder)", "needs wf-recorder (sudo dnf install wf-recorder)"));
         return 1;
     }
@@ -106,7 +106,7 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
     }
     let dir = out_dir(cfg);
     let _ = std::fs::create_dir_all(&dir);
-    let tm = nemo_px::time::local_now();
+    let tm = neri_px::time::local_now();
     let file = dir.join(format!("{}-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}.mp4", cfg.prefix, tm.year, tm.mon, tm.day, tm.hour, tm.min, tm.sec));
     let mut c = Command::new("wf-recorder");
     c.arg("-f").arg(&file);

@@ -1,5 +1,5 @@
 [package]
-name = "nemo-shot"
+name = "neri-shot"
 version = "3.3.1"
 edition = "2021"
 description = "Screenshot tool for Wayland: freeze the screen, select, mark up, copy, save, read text and QR"
@@ -7,11 +7,11 @@ license = "MIT"
 publish = false
 
 [[bin]]
-name = "nemo-shot"
+name = "neri-shot"
 path = "src/main.rs"
 
 [dependencies]
-nemo-px = { git = "https://github.com/HamzaAkramv15/nemo", tag = "px-v3.3.0", features = ["tiny5", "a11y"] }
+neri-px = { git = "https://github.com/HamzaAkramv15/neri", tag = "px-v3.3.0", features = ["tiny5", "a11y"] }
 smithay-client-toolkit = "0.20"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }

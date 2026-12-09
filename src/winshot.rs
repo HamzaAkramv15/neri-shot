@@ -8,7 +8,7 @@
 use crate::cfg::Cfg;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
-use nemo_px::paths::find_exe;
+use neri_px::paths::find_exe;
 
 /// картинка из буфера обмена (PNG); None — там не картинка
 fn clipboard_png() -> Option<Vec<u8>> {
@@ -94,7 +94,7 @@ fn shoot(cfg: &Cfg, id: Option<u64>) -> Option<i32> {
     }
     if cfg.notify {
         let summary = if saved.is_some() { crate::i18n::tr("скриншот сохранён") } else { crate::i18n::tr("скриншот в буфере обмена") };
-        let body = saved.as_ref().map(|p| nemo_px::paths::pretty(p)).unwrap_or_default();
+        let body = saved.as_ref().map(|p| neri_px::paths::pretty(p)).unwrap_or_default();
         // как у области и экрана: миниатюра снятого окна и кнопки «открыть», «в папке»
         match crate::snap::thumb_of_png(&png) {
             Some(thumb) => crate::snap::announce(summary, &body, &thumb, saved.clone()),

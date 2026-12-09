@@ -1,5 +1,5 @@
 name: check
-# build and unit tests on every push to main and on pull requests (the drawing library nemo-px comes from the main repository by the tag Cargo.toml names)
+# build and unit tests on every push to main and on pull requests (the drawing library neri-px comes from the main repository by the tag Cargo.toml names)
 on:
   push:
     branches: [main]
