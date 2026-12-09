@@ -2,6 +2,7 @@
 // прочитать текст или QR. Работает сам по себе, на любом композиторе с layer-shell и screencopy.
 //
 //   neri-shot [area|window|screen] [--delay СЕК]
+//   neri-shot pick                     пипетка: цвет с экрана (pick.rs)
 //   neri-shot record [screen|area|stop] [--audio] [--delay СЕК]  запись экрана (повторный вызов останавливает)
 //   neri-shot ocr ФАЙЛ                 текст с картинки
 //   neri-shot shot [-o ПАПКА] [--lang en]   снимки оверлея в PNG без Wayland
@@ -23,6 +24,7 @@ use std::path::PathBuf;
 use neri_px::{font, gfx, icons, look, ui};
 
 const HELP: &str = "neri-shot [area|window|screen] [--delay SECONDS]
+neri-shot pick                    colour picker: a colour from the screen (Super+/)
 neri-shot record [screen|area|stop] [--audio] [--delay SECONDS]   (run again to stop; needs wf-recorder)
 neri-shot ocr FILE
 neri-shot install|uninstall|deps
