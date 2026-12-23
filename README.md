@@ -88,6 +88,8 @@ neri-shot shot -o DIR                              # the overlay as PNG without 
 | `recordAudio` | `off` | sound of screen recordings: `off`, `mic` (default microphone), `system` (what is playing) |
 | `recordDir` | `` | folder of screen recordings; empty: `~/Videos` |
 | `recordFps` | `0` | recording frame rate: `0` as the screen, `30` or `60` |
+| `recordQuality` | `normal` | recording quality: `normal`, `high` (larger files), `small` |
+| `recordShare` | `false` | after every recording also make a copy under 16 MB for WhatsApp and the like (`name-share.mp4`) |
 
 ## Look and themes
 
@@ -119,6 +121,8 @@ and has a «screenshots» settings tab for `shot.json`.
 MIT
 
 Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`. If `wf-recorder` quits at once (no access to the screen, a folder that cannot be made) you are told so instead of "recording". A stop that does not finish in ten seconds is reported as "did not stop" and can be repeated.
+
+Recording format: H.264 High, yuv420p, level 4.2, bt709 colours tagged and converted to the limited range (so the colours match the screen and the file opens on phones and in WhatsApp), even sides, `+faststart`, AAC sound. The default of `wf-recorder` (VP9 in mp4, full range, untagged) shows washed-out colours and is refused by phones, so it is not used. `neri-shot share FILE` (or the **to share** button in the saved notice) makes `name-share.mp4`: two-pass H.264 plus AAC aimed at 14.5 MB, never above 16 MB (WhatsApp's limit), at most 720p-1080p depending on the length; a recording too long for 16 MB (about 15 minutes) is refused with a message. Needs `ffmpeg` and `ffprobe` (without them the recording still plays, only the moov-first step and the share copy are missing). The proof is `tools/record-colour.sh`: a nested niri shows 14 known colours, the real `record` command records them and the script checks the tags and that every colour is within 4 of the source (2 measured).
 
 When a recording ends and `ffmpeg` is installed, the "recording saved" notice has a **to GIF** button (20 seconds): the GIF (12 frames a second, at most 720 px wide, one palette) lands beside the video as `name-gif.gif`. Without `ffmpeg` it says so and how to install it.
 
