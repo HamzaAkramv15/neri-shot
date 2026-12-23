@@ -131,6 +131,17 @@ Times are plain: `90`, `1:30` or `0:01:30.5`; `-` leaves one end open. Trimming 
 
 **Cursor and click highlight:** the mouse pointer is already in the video if the compositor draws it into screen capture (niri does). A highlight of clicks is not possible with what we use: `wf-recorder` has no option for it and `ffmpeg` sees only pictures, not mouse clicks. It would need the compositor or the shell to report clicks, so it is not offered.
 
+### Not built yet, and why
+
+**Pin to screen** (a captured area stays as a floating window on top): it needs its own small Wayland client, a layer-shell surface on the overlay layer with its own buffer, dragging by moving the surface margins, a close gesture, and its own seat, pointer and keyboard handling. The overlay code in this module is built around one capture session (`snap.rs` and `App` own the surfaces), so it cannot be reused for a second, long-lived window without a rewrite; that is far over the size where it is cheap, and it could not be tried safely on the live desktop. It is left out rather than done badly.
+
+**Trim fields in a window:** the trim exists as `neri-shot trim FILE FROM TO` (two plain time fields on the command line). A window would be a second new Wayland client with text entry; not done.
+
+**Scrolling capture** (design only, no code). Three parts are needed:
+1. *Scrolling the target by program.* Something must send scroll events to the window being captured: the protocol `zwlr_virtual_pointer_v1` or a libei session through the RemoteDesktop portal. Whether niri offers either has to be checked first; without one, the person would scroll by hand while the tool captures.
+2. *Capturing the window again and again.* Each frame is a window capture. The shell already has an in-process screencopy (`kbdcap.rs`) and niri can capture one window; `ext-image-copy-capture-v1` with a toplevel capture source would be the clean way.
+3. *Stitching.* Compare each frame with the one before it to find how far it moved: hash every row, find the largest vertical overlap where rows match, and append only the new rows. Rows that are the same in every frame (a sticky header, a footer) are found first and cut out. Stop when a frame equals the previous one (the end) or a size limit is reached. This part is pure code and easy to test on synthetic images, so it can be written as soon as 1 and 2 are settled.
+
 Two shots in the same second never overwrite each other (`name-2.png`), and a slash in `prefix` is replaced by `_`.
 
 ## Colour picker (`neri-shot pick`)
