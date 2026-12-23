@@ -22,6 +22,18 @@ pub enum Mode {
     Pick,
 }
 
+impl Mode {
+    /// the command-line word that starts this mode (`neri-shot area`)
+    pub fn word(self) -> &'static str {
+        match self {
+            Mode::Area => "area",
+            Mode::Window => "window",
+            Mode::Screen => "screen",
+            Mode::Pick => "pick",
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {
     Select,
@@ -228,8 +240,18 @@ fn in_corner(x: i32, y: i32, w: i32, h: i32) -> bool {
 }
 
 pub(crate) fn file_name(prefix: &str) -> String {
-    let tm = neri_px::time::local_now();
-    format!("{prefix}-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}.png", tm.year, tm.mon, tm.day, tm.hour, tm.min, tm.sec)
+    name_at(prefix, &neri_px::time::local_now(), "png")
+}
+
+/// `prefix-YYYY-MM-DD_HH-MM-SS.ext`. The prefix comes from the settings file: a slash or a control character in it would write
+/// outside the folder or break the name, so those become "_"; an empty one becomes the default.
+pub(crate) fn name_at(prefix: &str, tm: &neri_px::time::Tm, ext: &str) -> String {
+    let clean: String = prefix.trim().chars().map(|c| if c == '/' || c == '\\' || c.is_control() { '_' } else { c }).collect();
+    let clean = match clean.trim_matches('.') {
+        "" => crate::cfg::Cfg::default().prefix,
+        p => p.to_string(),
+    };
+    format!("{clean}-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}.{ext}", tm.year, tm.mon, tm.day, tm.hour, tm.min, tm.sec)
 }
 
 impl App {
@@ -478,12 +500,7 @@ impl App {
                     }
                 }
                 "delay" => {
-                    let d = match self.cfg.delay {
-                        0 => 3,
-                        3 => 5,
-                        5 => 10,
-                        _ => 3,
-                    };
+                    let d = crate::cfg::next_delay(self.cfg.delay);
                     self.cfg.delay = d;
                     self.cfg.save();
                     let mode = self.snap.as_ref().map(|s| s.mode).unwrap_or(Mode::Area);
@@ -878,7 +895,7 @@ pub(crate) fn thumb_of_png(png: &[u8]) -> Option<Img> {
 }
 
 /// записать в новый файл: имя занято — «имя-2.png», «имя-3.png»… (create_new: и другой процесс не перехватит)
-fn write_new(p: &std::path::Path, data: &[u8]) -> std::io::Result<PathBuf> {
+pub(crate) fn write_new(p: &std::path::Path, data: &[u8]) -> std::io::Result<PathBuf> {
     use std::io::Write;
     let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
@@ -891,4 +908,66 @@ fn write_new(p: &std::path::Path, data: &[u8]) -> std::io::Result<PathBuf> {
         }
     }
     Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists))
+}
+
+#[cfg(test)]
+mod file_tests {
+    use super::*;
+    use crate::cfg::Cfg;
+
+    fn tm() -> neri_px::time::Tm {
+        neri_px::time::Tm { year: 2026, mon: 3, day: 7, hour: 4, min: 5, sec: 9, wday: 6 }
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("neri-shot-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_name_is_the_prefix_and_the_time_with_two_digits_each() {
+        assert_eq!(name_at("neri", &tm(), "png"), "neri-2026-03-07_04-05-09.png");
+        assert_eq!(name_at("neri", &tm(), "mp4"), "neri-2026-03-07_04-05-09.mp4");
+    }
+
+    #[test]
+    fn a_prefix_cannot_leave_the_folder_or_be_empty() {
+        assert_eq!(name_at("../../etc/x", &tm(), "png"), "_.._etc_x-2026-03-07_04-05-09.png", "no slash survives, so the name stays in its folder");
+        for bad in ["a/b", "a\\b", "..", "", "  ", "a\nb"] {
+            let n = name_at(bad, &tm(), "png");
+            assert!(!n.contains('/') && !n.contains('\\') && !n.contains('\n'), "{bad:?} -> {n}");
+            assert!(!n.starts_with('.'), "{bad:?} -> {n}");
+        }
+        assert_eq!(name_at("", &tm(), "png"), name_at(&Cfg::default().prefix, &tm(), "png"));
+        assert_eq!(name_at("шот", &tm(), "png"), "шот-2026-03-07_04-05-09.png", "other scripts stay"); // i18n-ok
+    }
+
+    #[test]
+    fn two_shots_in_one_second_do_not_overwrite_each_other() {
+        let d = folder("new");
+        let p = d.join("a.png");
+        let first = write_new(&p, b"one").unwrap();
+        let second = write_new(&p, b"two").unwrap();
+        let third = write_new(&p, b"three").unwrap();
+        assert_eq!((first.file_name().unwrap().to_str().unwrap(), second.file_name().unwrap().to_str().unwrap(), third.file_name().unwrap().to_str().unwrap()), ("a.png", "a-2.png", "a-3.png"));
+        assert_eq!(std::fs::read(&first).unwrap(), b"one", "the first file is untouched");
+        assert_eq!(std::fs::read(&second).unwrap(), b"two");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_missing_folder_is_an_error_not_a_loop_or_a_panic() {
+        let d = folder("gone");
+        let p = d.join("no/such/dir/a.png");
+        assert!(write_new(&p, b"x").is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn every_mode_has_its_own_command_word() {
+        let words: Vec<&str> = [Mode::Area, Mode::Window, Mode::Screen, Mode::Pick].iter().map(|m| m.word()).collect();
+        assert_eq!(words, ["area", "window", "screen", "pick"]);
+    }
 }

@@ -283,13 +283,7 @@ impl App {
 
     /// таймер из оверлея: снимок делает новый процесс, этот закрывается
     pub fn restart_delayed(&mut self, mode: Mode, d: u32) {
-        let m = match mode {
-            Mode::Area => "area",
-            Mode::Window => "window",
-            Mode::Screen => "screen",
-            Mode::Pick => "pick",
-        };
-        let _ = std::process::Command::new(neri_px::paths::self_exe()).args([m, "--delay", &d.to_string()]).spawn();
+        let _ = std::process::Command::new(neri_px::paths::self_exe()).args(crate::cfg::delayed_args(mode, d)).spawn();
     }
 
     fn on_msg(&mut self, m: Msg) {

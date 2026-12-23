@@ -39,7 +39,7 @@ fn main() {
         std::process::exit(c);
     }
     let mut mode = Mode::Area;
-    let mut delay = 0;
+    let mut delay = 0u32;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -58,7 +58,7 @@ fn main() {
             "pick" => mode = Mode::Pick,
             "window" => mode = Mode::Window,
             "screen" => mode = Mode::Screen,
-            "--delay" => delay = it.next().and_then(|d| d.parse().ok()).unwrap_or(0),
+            "--delay" => delay = cfg::parse_delay(it.next().map(|d| d.as_str())),
             other => {
                 eprintln!("neri-shot: unknown argument: {other}\n{HELP}");
                 std::process::exit(2);

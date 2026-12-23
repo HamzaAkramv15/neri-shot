@@ -84,8 +84,9 @@ fn shoot(cfg: &Cfg, id: Option<u64>) -> Option<i32> {
         let dir = cfg.folder();
         let path = dir.join(crate::snap::file_name(&cfg.prefix));
         let _ = std::fs::create_dir_all(&dir);
-        match std::fs::write(&path, &png) {
-            Ok(()) => saved = Some(path),
+        // a name that is taken becomes "…-2.png": two window shots in one second must not overwrite each other
+        match crate::snap::write_new(&path, &png) {
+            Ok(path) => saved = Some(path),
             Err(e) => {
                 crate::notify::send(crate::i18n::tr("скриншот не сохранился"), &e.to_string(), None, &[], 0);
                 return Some(1);

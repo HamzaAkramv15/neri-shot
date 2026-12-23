@@ -83,7 +83,7 @@ neri-shot shot -o DIR                              # the overlay as PNG without 
 | `confirm` | `space` | `space`: done by Space or Enter; `instant`: as soon as you let go of the mouse |
 | `loupe` | `true` | the magnifier next to the cursor |
 | `notify` | `true` | a notification with the picture |
-| `delay` | `3` | the seconds of the ◷ timer button |
+| `delay` | `3` | the seconds of the ◷ timer button; each press steps 3, 5, 10 seconds and starts the capture; `--delay` is at most 600 |
 | `prefix` | `neri` | the start of the file name |
 | `recordAudio` | `off` | sound of screen recordings: `off`, `mic` (default microphone), `system` (what is playing) |
 | `recordDir` | `` | folder of screen recordings; empty: `~/Videos` |
@@ -118,7 +118,7 @@ and has a «screenshots» settings tab for `shot.json`.
 
 MIT
 
-Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`.
+Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`. If `wf-recorder` quits at once (no access to the screen, a folder that cannot be made) you are told so instead of "recording". A stop that does not finish in ten seconds is reported as "did not stop" and can be repeated. Two shots in the same second never overwrite each other (`name-2.png`), and a slash in `prefix` is replaced by `_`.
 
 ## Colour picker (`neri-shot pick`)
 
