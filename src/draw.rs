@@ -318,7 +318,7 @@ pub(crate) fn top_bar(ui: &mut Ui, sn: &Snap, w: i32) {
     // запись экрана: область (если выделена) или весь монитор; идёт запись — кнопка её останавливает
     let on = crate::record::running().is_some();
     let rr = R::new(r.right() - 40 - 8 - rec_w, r.y + 7, rec_w, 30);
-    let label = if on { crate::i18n::select("стоп", "stop") } else { crate::i18n::select("запись", "record") };
+    let label = &if on { crate::tf!("стоп", "stop", "parar") } else { crate::tf!("запись", "record", "gravar") };
     ui.button(rr, label, "", if on { Tone::Primary } else { Tone::Ghost }, on, true, Act::Btn("record"));
     ui.cv.fill(R::new(rr.x + 10, rr.y + 11, 8, 8), if on { C(0xffffffff) } else { C(0xffe5484d) });
     let hint = match sn.mode {

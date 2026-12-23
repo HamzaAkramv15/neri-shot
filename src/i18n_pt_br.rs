@@ -2,7 +2,10 @@
 #[rustfmt::skip]
 const PT_BR: &[(&str, &str)] = &[
     ("click — pick a colour · Tab — format · arrows — by a pixel · A — as accent · Esc — leave", "clique — cor · Tab — formato · setas — de um pixel · A — como destaque · Esc — sair"),
-    ("as accent", "como destaque"),
+    ("as accent", "destaque"),
+    ("copied {}", "copiado {}"),
+    ("contrast with the last {:.1}:1 {}", "contraste com o último {:.1}:1 {}"),
+    ("the desktop's accent: {}", "destaque da área de trabalho: {}"),
     ("QR code", "Código QR"),
     ("QR code to clipboard", "Código QR para a área de transferência"),
     ("area", "área"),

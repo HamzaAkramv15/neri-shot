@@ -2,7 +2,6 @@
 // заканчивает. Пишет wf-recorder (тот же screencopy, что у grim): видео в папку снимков, в имени .mp4. Выбор области — slurp, если он есть.
 
 use crate::cfg::Cfg;
-use crate::i18n::select;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -79,15 +78,15 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
         let _ = std::fs::remove_file(state_file());
-        say(select("запись сохранена", "recording saved"), &file);
+        say(&crate::tf!("запись сохранена", "recording saved", "gravação salva"), &file);
         return 0;
     }
     if stop {
-        say(select("запись не идёт", "no recording in progress"), "");
+        say(&crate::tf!("запись не идёт", "no recording in progress", "nenhuma gravação em andamento"), "");
         return 1;
     }
     if !neri_px::paths::find_exe("wf-recorder").is_some() {
-        say(select("запись экрана не установлена", "screen recording is not installed"), select("нужна программа wf-recorder (sudo dnf install wf-recorder)", "needs wf-recorder (sudo dnf install wf-recorder)"));
+        say(&crate::tf!("запись экрана не установлена", "screen recording is not installed", "a gravação de tela não está instalada"), &crate::tf!("нужна программа wf-recorder (sudo dnf install wf-recorder)", "needs wf-recorder (sudo dnf install wf-recorder)", "precisa do wf-recorder (sudo dnf install wf-recorder)"));
         return 1;
     }
     let mut geom = region;
@@ -96,7 +95,7 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
             Ok(o) if o.status.success() && !o.stdout.is_empty() => geom = Some(String::from_utf8_lossy(&o.stdout).trim().to_string()),
             Ok(_) => return 1, // выбор отменили
             Err(_) => {
-                say(select("запись области не установлена", "area recording is not installed"), select("для выбора области нужна программа slurp", "choosing an area needs slurp"));
+                say(&crate::tf!("запись области не установлена", "area recording is not installed", "a gravação de área não está instalada"), &crate::tf!("для выбора области нужна программа slurp", "choosing an area needs slurp", "escolher uma área precisa do slurp"));
                 return 1;
             }
         }
@@ -137,11 +136,11 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
     match c.spawn() {
         Ok(child) => {
             let _ = std::fs::write(state_file(), format!("{} {}", child.id(), file.display()));
-            say(select("запись идёт", "recording"), select("тот же жест — остановить", "run the same shortcut to stop"));
+            say(&crate::tf!("запись идёт", "recording", "gravando"), &crate::tf!("тот же жест — остановить", "run the same shortcut to stop", "use o mesmo atalho para parar"));
             0
         }
         Err(e) => {
-            say(select("запись не началась", "recording did not start"), &e.to_string());
+            say(&crate::tf!("запись не началась", "recording did not start", "a gravação não começou"), &e.to_string());
             1
         }
     }
