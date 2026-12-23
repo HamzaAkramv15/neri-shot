@@ -229,6 +229,29 @@ pub fn make_trim(input: &Path, from: Option<f64>, to: Option<f64>) -> Result<Pat
     run_ffmpeg(&args).map(|_| out)
 }
 
+/// `neri-shot share ФАЙЛ`
+pub fn share_cli(args: &[String]) -> i32 {
+    let Some(file) = args.first().map(PathBuf::from) else {
+        eprintln!("neri-shot share: a file is needed");
+        return 2;
+    };
+    if !file.is_file() {
+        say(&crate::tf!("файла нет", "no such file", "arquivo não encontrado"), &file.display().to_string());
+        return 1;
+    }
+    match make_share(&file) {
+        Ok((p, mb)) => {
+            println!("{} ({mb:.1} MB)", p.display());
+            say(&crate::tf!("копия для мессенджера готова", "share copy ready", "cópia para compartilhar pronta"), &format!("{} ({mb:.1} MB)", p.display()));
+            0
+        }
+        Err(e) => {
+            say(&crate::tf!("копия не получилась", "the share copy failed", "a cópia falhou"), &e);
+            1
+        }
+    }
+}
+
 /// `-` или пусто — «не задано»
 fn time_arg(s: Option<&String>) -> Result<Option<f64>, String> {
     match s.map(|s| s.as_str()) {

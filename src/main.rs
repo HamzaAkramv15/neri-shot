@@ -29,6 +29,7 @@ neri-shot pick                    colour picker: a colour from the screen (Super
 neri-shot record [screen|area|stop] [--audio] [--delay SECONDS]   (run again to stop; needs wf-recorder)
 neri-shot gif FILE [FROM TO]       a GIF from a recording (or a part of it); needs ffmpeg
 neri-shot trim FILE FROM TO       cut a recording without re-encoding (times: 90, 1:30, 0:01:30.5; - for not set)
+neri-shot share FILE              a copy of a recording under 16 MB for WhatsApp and the like (H.264, AAC); needs ffmpeg
 neri-shot ocr FILE
 neri-shot install|uninstall|deps
 neri-shot shot [-o DIR] [--lang en] [--frame PNG]
@@ -56,6 +57,10 @@ fn main() {
             "gif" | "trim" => {
                 i18n::set(&look::Look::load("shot").lang);
                 std::process::exit(convert::cli(a, &args[1..]));
+            }
+            "share" => {
+                i18n::set(&look::Look::load("shot").lang);
+                std::process::exit(convert::share_cli(&args[1..]));
             }
             "ocr" => {
                 i18n::set(&look::Look::load("shot").lang);
