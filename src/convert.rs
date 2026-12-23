@@ -91,6 +91,107 @@ pub fn gif_args(input: &Path, output: &Path, from: Option<f64>, to: Option<f64>,
     Ok(a)
 }
 
+/// предел размера видео в WhatsApp и многих мессенджерах, МБ; целимся ниже, чтобы остался запас на контейнер и разброс кодека
+pub const SHARE_LIMIT_MB: f64 = 16.0;
+const SHARE_TARGET_MB: f64 = 14.5;
+const SHARE_AUDIO_KBPS: u32 = 96;
+
+/// moov в начало файла без перекодирования
+pub fn faststart_args(input: &Path, output: &Path) -> Vec<String> {
+    ["-hide_banner", "-loglevel", "error", "-y", "-i", &input.display().to_string(), "-map", "0", "-c", "copy", "-movflags", "+faststart", &output.display().to_string()].iter().map(|s| s.to_string()).collect()
+}
+
+/// видеобитрейт (кбит/с) для файла длиной `secs` секунд, чтобы всё вместе вошло в SHARE_TARGET_MB; None — не влезет и на минимуме
+pub fn share_video_kbps(secs: f64, audio: bool) -> Option<u32> {
+    if secs <= 0.0 || !secs.is_finite() {
+        return None;
+    }
+    let total = SHARE_TARGET_MB * 8.0 * 1024.0 * 1024.0 / 1000.0 / secs; // кбит/с на всё
+    let v = total - if audio { SHARE_AUDIO_KBPS as f64 } else { 0.0 };
+    (v >= 100.0).then(|| v.min(6000.0) as u32)
+}
+
+/// высота кадра не больше той, что этот битрейт ещё выдерживает
+fn share_max_height(kbps: u32) -> u32 {
+    match kbps {
+        0..=250 => 360,
+        251..=600 => 480,
+        601..=1500 => 720,
+        _ => 1080,
+    }
+}
+
+/// две прохода x264 под битрейт: те же H.264 High / yuv420p / bt709, что и у записи. Первый — анализ, второй — файл
+pub fn share_passes(input: &Path, output: &Path, kbps: u32, audio: bool, log: &Path) -> [Vec<String>; 2] {
+    let h = share_max_height(kbps);
+    let vf = format!("scale=-2:'min({h},ih)':flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p");
+    let mut common: Vec<String> = ["-hide_banner", "-loglevel", "error", "-y", "-i"].iter().map(|s| s.to_string()).collect();
+    common.push(input.display().to_string());
+    for s in ["-vf", &vf, "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-level", "4.2", "-b:v", &format!("{kbps}k"), "-maxrate", &format!("{}k", kbps * 3 / 2), "-bufsize", &format!("{}k", kbps * 2), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-pix_fmt", "yuv420p", "-passlogfile", &log.display().to_string()] {
+        common.push(s.to_string());
+    }
+    let mut p1 = common.clone();
+    p1.extend(["-pass", "1", "-an", "-f", "null", "/dev/null"].iter().map(|s| s.to_string()));
+    let mut p2 = common;
+    p2.extend(["-pass", "2"].iter().map(|s| s.to_string()));
+    if audio {
+        p2.extend(["-c:a", "aac", "-b:a", &format!("{SHARE_AUDIO_KBPS}k"), "-ac", "2"].iter().map(|s| s.to_string()));
+    } else {
+        p2.push("-an".into());
+    }
+    p2.extend(["-movflags", "+faststart", &output.display().to_string()].iter().map(|s| s.to_string()));
+    [p1, p2]
+}
+
+fn probe(input: &Path, entries: &str, stream: &str) -> Option<String> {
+    let o = std::process::Command::new("ffprobe").args(["-v", "error", "-select_streams", stream, "-show_entries", entries, "-of", "default=nw=1:nk=1"]).arg(input).stdin(std::process::Stdio::null()).output().ok()?;
+    let s = String::from_utf8_lossy(&o.stdout).lines().next()?.trim().to_string();
+    (o.status.success() && !s.is_empty()).then_some(s)
+}
+
+/// длительность: у записей с переменной частотой кадров её даёт контейнер
+fn duration(input: &Path) -> Option<f64> {
+    let o = std::process::Command::new("ffprobe").args(["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1"]).arg(input).stdin(std::process::Stdio::null()).output().ok()?;
+    String::from_utf8_lossy(&o.stdout).trim().parse().ok()
+}
+
+/// moov в начало на месте: во временный файл рядом, затем переименование; при ошибке исходный файл не тронут
+pub fn make_faststart(input: &Path) -> Result<(), String> {
+    let tmp = input.with_file_name(format!(".{}.tmp.mp4", input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()));
+    let r = run_ffmpeg(&faststart_args(input, &tmp)).and_then(|_| std::fs::rename(&tmp, input).map_err(|e| e.to_string()));
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}
+
+/// копия для мессенджера: ≤ SHARE_LIMIT_MB, H.264/AAC mp4; (путь, размер в МБ). Не влезает на минимальном битрейте — честная ошибка
+pub fn make_share(input: &Path) -> Result<(PathBuf, f64), String> {
+    if !available() || neri_px::paths::find_exe("ffprobe").is_none() {
+        return Err(crate::tf!("нужны ffmpeg и ffprobe", "ffmpeg and ffprobe are needed", "ffmpeg e ffprobe são necessários"));
+    }
+    let secs = duration(input).ok_or_else(|| crate::tf!("не удалось узнать длительность", "cannot read the duration", "não foi possível ler a duração"))?;
+    let audio = probe(input, "stream=codec_type", "a").is_some();
+    let kbps = share_video_kbps(secs, audio).ok_or_else(|| crate::tf!("запись слишком длинная для 16 МБ", "the recording is too long for 16 MB", "a gravação é longa demais para 16 MB"))?;
+    let out = sibling(input, "share", "mp4", &|p| p.exists());
+    let log = std::env::temp_dir().join(format!("neri-share-{}", std::process::id()));
+    let passes = share_passes(input, &out, kbps, audio, &log);
+    let r = passes.iter().try_for_each(|a| run_ffmpeg(a));
+    for ext in ["-0.log", "-0.log.mbtree"] {
+        let _ = std::fs::remove_file(format!("{}{ext}", log.display()));
+    }
+    if let Err(e) = r {
+        let _ = std::fs::remove_file(&out);
+        return Err(e);
+    }
+    let mb = std::fs::metadata(&out).map(|m| m.len() as f64 / 1024.0 / 1024.0).map_err(|e| e.to_string())?;
+    if mb > SHARE_LIMIT_MB {
+        let _ = std::fs::remove_file(&out);
+        return Err(format!("{mb:.1} MB > {SHARE_LIMIT_MB} MB"));
+    }
+    Ok((out, mb))
+}
+
 /// ffmpeg есть?
 pub fn available() -> bool {
     neri_px::paths::find_exe("ffmpeg").is_some()
@@ -172,6 +273,45 @@ pub fn cli(kind: &str, args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn share_bitrate_fits_the_limit_and_refuses_what_cannot_fit() {
+        // 60 s with sound: (14.5 MB * 8 / 60 s) - 96 kbit/s, never above 6000
+        let k = share_video_kbps(60.0, true).unwrap();
+        assert!((1800..2000).contains(&k), "{k}");
+        assert_eq!(share_video_kbps(5.0, false), Some(6000), "a short clip is capped");
+        // whatever the bitrate: size = (video + audio) * seconds stays under 16 MB
+        for secs in [10.0, 60.0, 300.0, 900.0] {
+            if let Some(k) = share_video_kbps(secs, true) {
+                let mb = (k + SHARE_AUDIO_KBPS) as f64 * 1000.0 * secs / 8.0 / 1024.0 / 1024.0;
+                assert!(mb <= SHARE_LIMIT_MB, "{secs}: {mb}");
+            }
+        }
+        assert_eq!(share_video_kbps(3600.0, true), None, "an hour does not fit in 16 MB");
+        assert_eq!(share_video_kbps(0.0, true), None);
+        assert_eq!(share_video_kbps(f64::NAN, true), None);
+    }
+
+    #[test]
+    fn share_passes_keep_the_phone_safe_format() {
+        let [p1, p2] = share_passes(Path::new("/v/a.mp4"), Path::new("/v/a-share.mp4"), 1000, true, Path::new("/tmp/log"));
+        let (a, b) = (p1.join(" "), p2.join(" "));
+        for s in [&a, &b] {
+            assert!(s.contains("-c:v libx264") && s.contains("-profile:v high") && s.contains("-pix_fmt yuv420p") && s.contains("-colorspace bt709") && s.contains("-color_range tv") && s.contains("-b:v 1000k"));
+            assert!(s.contains("min(720,ih)"), "{s}");
+        }
+        assert!(a.contains("-pass 1") && a.contains("-an") && a.ends_with("/dev/null"));
+        assert!(b.contains("-pass 2") && b.contains("-c:a aac") && b.contains("+faststart") && b.ends_with("/v/a-share.mp4"));
+        let [_, silent] = share_passes(Path::new("/v/a.mp4"), Path::new("/v/o.mp4"), 200, false, Path::new("/tmp/log"));
+        let s = silent.join(" ");
+        assert!(s.contains("-an") && !s.contains("aac") && s.contains("min(360,ih)"));
+    }
+
+    #[test]
+    fn faststart_copies_the_streams_and_moves_the_index() {
+        let a = faststart_args(Path::new("/v/a.mp4"), Path::new("/v/.a.tmp.mp4")).join(" ");
+        assert!(a.contains("-c copy") && a.contains("-movflags +faststart") && a.contains("-map 0"));
+    }
+
     use super::*;
 
     #[test]

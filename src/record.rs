@@ -102,12 +102,40 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
     Ok(o)
 }
 
-/// командная строка wf-recorder: файл, частота, звук (флаг --audio или настройка recordAudio: mic — источник по умолчанию,
+/// фильтр кадра: чётные размеры (yuv420p иных не знает), RGB -> YUV по bt709 в «телевизионном» диапазоне 16..235.
+/// Без него wf-recorder отдаёт кодеку полный диапазон без пометок, и плеер показывает «выцветшую» картинку
+pub const VIDEO_FILTER: &str = "crop=trunc(iw/2)*2:trunc(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p";
+
+/// crf по настройке качества: чем меньше, тем лучше и больше файл
+fn crf(quality: &str) -> u32 {
+    match quality {
+        "high" => 16,
+        "small" => 26,
+        _ => 21,
+    }
+}
+
+/// кодек и цвет: H.264 High, yuv420p, уровень 4.2, bt709 с пометками (телефоны и WhatsApp принимают только это; по умолчанию
+/// wf-recorder пишет VP9 в mp4, и такой файл не открывается)
+fn video_args(cfg: &Cfg) -> Vec<String> {
+    let mut a: Vec<String> = ["-c", "libx264", "-x", "yuv420p", "-F", VIDEO_FILTER].iter().map(|s| s.to_string()).collect();
+    for p in ["preset=veryfast".to_string(), format!("crf={}", crf(&cfg.record_quality)), "profile=high".into(), "level=4.2".into(), "colorspace=bt709".into(), "color_primaries=bt709".into(), "color_trc=bt709".into(), "color_range=tv".into()] {
+        a.extend(["-p".to_string(), p]);
+    }
+    a
+}
+
+/// командная строка wf-recorder: файл, кодек, частота, звук (флаг --audio или настройка recordAudio: mic — источник по умолчанию,
 /// system — монитор выхода по умолчанию), область главнее монитора
 fn recorder_args(file: &Path, cfg: &Cfg, o: &Opts, geom: Option<&str>, monitor: Option<&str>) -> Vec<String> {
-    let mut a = vec!["-f".to_string(), file.display().to_string()];
+    let mut a = vec!["-y".to_string(), "-f".to_string(), file.display().to_string()];
+    a.extend(video_args(cfg));
     if cfg.record_fps > 0 {
         a.extend(["-r".to_string(), cfg.record_fps.to_string()]);
+    }
+    let audio = matches!((o.audio, cfg.record_audio.as_str()), (_, "system") | (true, _) | (_, "mic"));
+    if audio {
+        a.extend(["-C".to_string(), "aac".to_string()]);
     }
     match (o.audio, cfg.record_audio.as_str()) {
         (_, "system") => a.push(match monitor {
@@ -240,18 +268,36 @@ fn saved_title() -> String {
     crate::tf!("запись сохранена", "recording saved", "gravação salva")
 }
 
-/// «запись сохранена»; если есть ffmpeg — с кнопкой «в GIF» на 20 секунд (нажали — GIF рядом с видео)
-fn announce_saved(file: &str) {
+/// «запись сохранена»; если есть ffmpeg — moov в начало файла (+faststart: проигрывается и отправляется без докачки конца), кнопки
+/// «в GIF» и «для мессенджера» (до 16 МБ) на 20 секунд; recordShare делает копию для мессенджера сразу
+fn announce_saved(file: &str, cfg: &Cfg) {
     if !crate::convert::available() {
         say(&saved_title(), file);
         return;
     }
-    let actions = vec![("gif".to_string(), crate::tf!("в GIF", "to GIF", "para GIF"))];
-    if crate::notify::send(&saved_title(), file, None, &actions, 20).as_deref() == Some("gif") {
-        match crate::convert::make_gif(Path::new(file), None, None) {
+    let path = Path::new(file);
+    if let Err(e) = crate::convert::make_faststart(path) {
+        eprintln!("neri-shot: faststart: {e}");
+    }
+    if cfg.record_share {
+        share_notice(path);
+        return;
+    }
+    let actions = vec![("gif".to_string(), crate::tf!("в GIF", "to GIF", "para GIF")), ("share".to_string(), crate::tf!("для мессенджера", "to share", "para compartilhar"))];
+    match crate::notify::send(&saved_title(), file, None, &actions, 20).as_deref() {
+        Some("gif") => match crate::convert::make_gif(path, None, None) {
             Ok(p) => say(&crate::tf!("GIF готов", "GIF ready", "GIF pronto"), &p.display().to_string()),
             Err(e) => say(&crate::tf!("GIF не получился", "the GIF failed", "o GIF falhou"), &e),
-        }
+        },
+        Some("share") => share_notice(path),
+        _ => {}
+    }
+}
+
+fn share_notice(file: &Path) {
+    match crate::convert::make_share(file) {
+        Ok((p, mb)) => say(&crate::tf!("копия для мессенджера готова", "share copy ready", "cópia para compartilhar pronta"), &format!("{} ({mb:.1} MB)", p.display())),
+        Err(e) => say(&crate::tf!("копия не получилась", "the share copy failed", "a cópia falhou"), &e),
     }
 }
 
@@ -268,7 +314,7 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
         c.spawn().map(|child| child.id())
     };
     let wait = |t: Duration| std::thread::sleep(t);
-    let deps = Deps { state: state_file(), proc_root: PathBuf::from("/proc"), comm: RECORDER, have: &have, slurp: &slurp, spawn: &spawn, say: &say, saved: &announce_saved, wait: &wait, patience: Duration::from_secs(10), settle: Duration::from_millis(700) };
+    let deps = Deps { state: state_file(), proc_root: PathBuf::from("/proc"), comm: RECORDER, have: &have, slurp: &slurp, spawn: &spawn, say: &say, saved: &|f: &str| announce_saved(f, cfg), wait: &wait, patience: Duration::from_secs(10), settle: Duration::from_millis(700) };
     run_with(args, cfg, &deps)
 }
 
@@ -419,22 +465,52 @@ mod tests {
         assert_eq!(parse_args(&s(&["--delay", "99999"])).unwrap().delay, crate::cfg::DELAY_MAX);
     }
 
+    /// the recorder line without the video part (checked on its own): file, rate, sound, place
+    fn rest(v: Vec<String>) -> Vec<String> {
+        let mut out = vec![];
+        let mut it = v.into_iter().peekable();
+        while let Some(x) = it.next() {
+            if matches!(x.as_str(), "-c" | "-x" | "-F" | "-p") {
+                it.next();
+            } else {
+                out.push(x);
+            }
+        }
+        out
+    }
+
     #[test]
     fn the_recorder_gets_the_file_the_rate_the_sound_and_the_place() {
         let f = Path::new("/v/a.mp4");
         let none = Opts::default();
         let cfg = Cfg::default();
-        assert_eq!(recorder_args(f, &cfg, &none, None, None), ["-f", "/v/a.mp4"]);
+        assert_eq!(rest(recorder_args(f, &cfg, &none, None, None)), ["-y", "-f", "/v/a.mp4"]);
         let fps = Cfg { record_fps: 30, ..Default::default() };
-        assert_eq!(recorder_args(f, &fps, &none, None, None), ["-f", "/v/a.mp4", "-r", "30"]);
+        assert_eq!(rest(recorder_args(f, &fps, &none, None, None)), ["-y", "-f", "/v/a.mp4", "-r", "30"]);
         let mic = Opts { audio: true, ..Default::default() };
-        assert_eq!(recorder_args(f, &cfg, &mic, None, None), ["-f", "/v/a.mp4", "--audio"]);
+        assert_eq!(rest(recorder_args(f, &cfg, &mic, None, None)), ["-y", "-f", "/v/a.mp4", "-C", "aac", "--audio"]);
         let sys = Cfg { record_audio: "system".into(), ..Default::default() };
-        assert_eq!(recorder_args(f, &sys, &none, None, Some("out.monitor")), ["-f", "/v/a.mp4", "--audio=out.monitor"]);
-        assert_eq!(recorder_args(f, &sys, &none, None, None), ["-f", "/v/a.mp4", "--audio"], "no monitor found: the default source");
+        assert_eq!(rest(recorder_args(f, &sys, &none, None, Some("out.monitor"))), ["-y", "-f", "/v/a.mp4", "-C", "aac", "--audio=out.monitor"]);
+        assert_eq!(rest(recorder_args(f, &sys, &none, None, None)), ["-y", "-f", "/v/a.mp4", "-C", "aac", "--audio"], "no monitor found: the default source");
         let both = Opts { output: Some("DP-1".into()), ..Default::default() };
-        assert_eq!(recorder_args(f, &cfg, &both, None, None), ["-f", "/v/a.mp4", "-o", "DP-1"]);
-        assert_eq!(recorder_args(f, &cfg, &both, Some("1,2 3x4"), None), ["-f", "/v/a.mp4", "-g", "1,2 3x4"], "an area wins over a monitor");
+        assert_eq!(rest(recorder_args(f, &cfg, &both, None, None)), ["-y", "-f", "/v/a.mp4", "-o", "DP-1"]);
+        assert_eq!(rest(recorder_args(f, &cfg, &both, Some("1,2 3x4"), None)), ["-y", "-f", "/v/a.mp4", "-g", "1,2 3x4"], "an area wins over a monitor");
+    }
+
+    #[test]
+    fn the_video_is_h264_high_yuv420p_bt709_limited_range_with_even_sides() {
+        let a = recorder_args(Path::new("/v/a.mp4"), &Cfg::default(), &Opts::default(), None, None).join(" ");
+        for must in ["-c libx264", "-x yuv420p", "-p profile=high", "-p level=4.2", "-p colorspace=bt709", "-p color_primaries=bt709", "-p color_trc=bt709", "-p color_range=tv", "-p crf=21", "-p preset=veryfast"] {
+            assert!(a.contains(must), "{must} in {a}");
+        }
+        assert!(VIDEO_FILTER.contains("out_color_matrix=bt709") && VIDEO_FILTER.contains("out_range=tv") && VIDEO_FILTER.contains("trunc(iw/2)*2") && VIDEO_FILTER.ends_with("format=yuv420p"));
+        assert!(!a.contains("vp9") && !a.contains("yuv444"));
+        let hi = Cfg { record_quality: "high".into(), ..Default::default() };
+        assert!(recorder_args(Path::new("/v/a.mp4"), &hi, &Opts::default(), None, None).join(" ").contains("crf=16"));
+        let small = Cfg { record_quality: "small".into(), ..Default::default() };
+        assert!(recorder_args(Path::new("/v/a.mp4"), &small, &Opts::default(), None, None).join(" ").contains("crf=26"));
+        let odd = Cfg { record_quality: "nonsense".into(), ..Default::default() };
+        assert!(recorder_args(Path::new("/v/a.mp4"), &odd, &Opts::default(), None, None).join(" ").contains("crf=21"), "an unknown quality means normal");
     }
 
     #[test]

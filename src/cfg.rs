@@ -25,11 +25,15 @@ pub struct Cfg {
     pub record_dir: String,
     /// кадров в секунду: 0 — как у экрана
     pub record_fps: u32,
+    /// качество записи: "normal", "high" или "small"
+    pub record_quality: String,
+    /// после записи сразу сделать копию для мессенджеров (до 16 МБ)
+    pub record_share: bool,
 }
 
 impl Default for Cfg {
     fn default() -> Cfg {
-        Cfg { dir: String::new(), copy: true, save: true, loupe: true, notify: true, delay: 3, confirm: "space".into(), prefix: "neri".into(), record_audio: "off".into(), record_dir: String::new(), record_fps: 0 }
+        Cfg { dir: String::new(), copy: true, save: true, loupe: true, notify: true, delay: 3, confirm: "space".into(), prefix: "neri".into(), record_audio: "off".into(), record_dir: String::new(), record_fps: 0, record_quality: "normal".into(), record_share: false }
     }
 }
 
