@@ -137,6 +137,8 @@ struct Deps<'a> {
     /// запустить запись, вернуть pid
     spawn: &'a dyn Fn(&[String]) -> std::io::Result<u32>,
     say: &'a dyn Fn(&str, &str),
+    /// запись сохранена (файл): уведомление, к которому при ffmpeg добавляется кнопка «в GIF»
+    saved: &'a dyn Fn(&str),
     wait: &'a dyn Fn(Duration),
     /// сколько ждать, пока wf-recorder дописывает файл после SIGINT
     patience: Duration,
@@ -169,7 +171,7 @@ fn run_with(args: &[String], cfg: &Cfg, d: &Deps) -> i32 {
     if let Some((pid, file)) = running_at(&d.state, d.comm, &d.proc_root) {
         if stop_running(pid, d) {
             let _ = std::fs::remove_file(&d.state);
-            (d.say)(&crate::tf!("запись сохранена", "recording saved", "gravação salva"), &file);
+            (d.saved)(&file);
             return 0;
         }
         // не закончилась: файл состояния остаётся, повторный вызов попробует снова; «сохранена» тут была бы неправдой
@@ -234,6 +236,25 @@ fn run_with(args: &[String], cfg: &Cfg, d: &Deps) -> i32 {
     }
 }
 
+fn saved_title() -> String {
+    crate::tf!("запись сохранена", "recording saved", "gravação salva")
+}
+
+/// «запись сохранена»; если есть ffmpeg — с кнопкой «в GIF» на 20 секунд (нажали — GIF рядом с видео)
+fn announce_saved(file: &str) {
+    if !crate::convert::available() {
+        say(&saved_title(), file);
+        return;
+    }
+    let actions = vec![("gif".to_string(), crate::tf!("в GIF", "to GIF", "para GIF"))];
+    if crate::notify::send(&saved_title(), file, None, &actions, 20).as_deref() == Some("gif") {
+        match crate::convert::make_gif(Path::new(file), None, None) {
+            Ok(p) => say(&crate::tf!("GIF готов", "GIF ready", "GIF pronto"), &p.display().to_string()),
+            Err(e) => say(&crate::tf!("GIF не получился", "the GIF failed", "o GIF falhou"), &e),
+        }
+    }
+}
+
 pub fn run(args: &[String], cfg: &Cfg) -> i32 {
     let have = |p: &str| neri_px::paths::find_exe(p).is_some();
     let slurp = || match Command::new("slurp").output() {
@@ -247,7 +268,7 @@ pub fn run(args: &[String], cfg: &Cfg) -> i32 {
         c.spawn().map(|child| child.id())
     };
     let wait = |t: Duration| std::thread::sleep(t);
-    let deps = Deps { state: state_file(), proc_root: PathBuf::from("/proc"), comm: RECORDER, have: &have, slurp: &slurp, spawn: &spawn, say: &say, wait: &wait, patience: Duration::from_secs(10), settle: Duration::from_millis(700) };
+    let deps = Deps { state: state_file(), proc_root: PathBuf::from("/proc"), comm: RECORDER, have: &have, slurp: &slurp, spawn: &spawn, say: &say, saved: &announce_saved, wait: &wait, patience: Duration::from_secs(10), settle: Duration::from_millis(700) };
     run_with(args, cfg, &deps)
 }
 
@@ -323,7 +344,8 @@ mod tests {
                     std::thread::sleep(t);
                 }
             };
-            let d = Deps { state: self.state(), proc_root: PathBuf::from("/proc"), comm: self.recorder, have: &have, slurp: &slurp, spawn: &spawn, say: &say, wait: &wait, patience: self.patience, settle: Duration::from_millis(300) };
+            let saved = |f: &str| self.said.borrow_mut().push(format!("{}|{f}", saved_title()));
+            let d = Deps { state: self.state(), proc_root: PathBuf::from("/proc"), comm: self.recorder, have: &have, slurp: &slurp, spawn: &spawn, say: &say, saved: &saved, wait: &wait, patience: self.patience, settle: Duration::from_millis(300) };
             run_with(&s(args), &self.cfg(), &d)
         }
 

@@ -65,4 +65,12 @@ const PL: &[(&str, &str)] = &[
     ("recording did not stop", "nagranie się nie zatrzymało"),
     ("wf-recorder (pid {}) is still finishing {}; run the shortcut again in a minute", "wf-recorder (pid {}) jeszcze zapisuje {}; użyj skrótu ponownie za minutę"),
     ("wf-recorder stopped at once: check the folder {} and that screen capture is allowed", "wf-recorder od razu się zakończył: sprawdź folder {} i czy przechwytywanie ekranu jest dozwolone"),
+    ("ffmpeg is needed", "potrzebny ffmpeg"),
+    ("GIFs and trimming need ffmpeg (sudo dnf install ffmpeg)", "GIF-y i przycinanie wymagają ffmpeg (sudo dnf install ffmpeg)"),
+    ("no such file", "nie ma takiego pliku"),
+    ("GIF ready", "GIF gotowy"),
+    ("the GIF failed", "GIF się nie udał"),
+    ("recording trimmed", "nagranie przycięte"),
+    ("trimming failed", "przycinanie się nie udało"),
+    ("to GIF", "na GIF"),
 ];

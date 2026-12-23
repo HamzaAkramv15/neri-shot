@@ -118,7 +118,20 @@ and has a «screenshots» settings tab for `shot.json`.
 
 MIT
 
-Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`. If `wf-recorder` quits at once (no access to the screen, a folder that cannot be made) you are told so instead of "recording". A stop that does not finish in ten seconds is reported as "did not stop" and can be repeated. Two shots in the same second never overwrite each other (`name-2.png`), and a slash in `prefix` is replaced by `_`.
+Screen recording: press the **record** button in the top bar of the overlay (it records the selected area, or the whole monitor; the same button stops it), or run `neri-shot record [screen|area] [--audio]`; the shell binds `Shift+Print`. Needs `wf-recorder`; videos go to `~/Videos`. If `wf-recorder` quits at once (no access to the screen, a folder that cannot be made) you are told so instead of "recording". A stop that does not finish in ten seconds is reported as "did not stop" and can be repeated.
+
+When a recording ends and `ffmpeg` is installed, the "recording saved" notice has a **to GIF** button (20 seconds): the GIF (12 frames a second, at most 720 px wide, one palette) lands beside the video as `name-gif.gif`. Without `ffmpeg` it says so and how to install it.
+
+```sh
+neri-shot gif FILE [FROM TO]    # a GIF of the whole recording or of the part between two times
+neri-shot trim FILE FROM TO     # cut the start and the end without re-encoding: FILE-trim.mp4
+```
+
+Times are plain: `90`, `1:30` or `0:01:30.5`; `-` leaves one end open. Trimming copies the streams (`-c copy`), so it is instant and lossless, but the start falls on the keyframe at or before the time you give. Nothing is overwritten: a second trim becomes `-trim-2`. There is no window with two time fields yet; this is the command line.
+
+**Cursor and click highlight:** the mouse pointer is already in the video if the compositor draws it into screen capture (niri does). A highlight of clicks is not possible with what we use: `wf-recorder` has no option for it and `ffmpeg` sees only pictures, not mouse clicks. It would need the compositor or the shell to report clicks, so it is not offered.
+
+Two shots in the same second never overwrite each other (`name-2.png`), and a slash in `prefix` is replaced by `_`.
 
 ## Colour picker (`neri-shot pick`)
 

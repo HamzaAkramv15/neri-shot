@@ -65,4 +65,12 @@ const FR: &[(&str, &str)] = &[
     ("recording did not stop", "l'enregistrement ne s'est pas arrêté"),
     ("wf-recorder (pid {}) is still finishing {}; run the shortcut again in a minute", "wf-recorder (pid {}) termine encore {} ; refais le raccourci dans une minute"),
     ("wf-recorder stopped at once: check the folder {} and that screen capture is allowed", "wf-recorder s'est arrêté aussitôt : vérifie le dossier {} et que la capture d'écran est autorisée"),
+    ("ffmpeg is needed", "ffmpeg est nécessaire"),
+    ("GIFs and trimming need ffmpeg (sudo dnf install ffmpeg)", "les GIF et le découpage nécessitent ffmpeg (sudo dnf install ffmpeg)"),
+    ("no such file", "fichier introuvable"),
+    ("GIF ready", "GIF prêt"),
+    ("the GIF failed", "le GIF a échoué"),
+    ("recording trimmed", "enregistrement découpé"),
+    ("trimming failed", "le découpage a échoué"),
+    ("to GIF", "en GIF"),
 ];

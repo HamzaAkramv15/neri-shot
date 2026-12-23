@@ -11,6 +11,7 @@ mod pick;
 mod setup;
 mod app;
 mod cfg;
+mod convert;
 mod draw;
 mod i18n;
 mod notify;
@@ -26,6 +27,8 @@ use neri_px::{font, gfx, icons, look, ui};
 const HELP: &str = "neri-shot [area|window|screen] [--delay SECONDS]
 neri-shot pick                    colour picker: a colour from the screen (Super+/)
 neri-shot record [screen|area|stop] [--audio] [--delay SECONDS]   (run again to stop; needs wf-recorder)
+neri-shot gif FILE [FROM TO]       a GIF from a recording (or a part of it); needs ffmpeg
+neri-shot trim FILE FROM TO       cut a recording without re-encoding (times: 90, 1:30, 0:01:30.5; - for not set)
 neri-shot ocr FILE
 neri-shot install|uninstall|deps
 neri-shot shot [-o DIR] [--lang en] [--frame PNG]
@@ -49,6 +52,10 @@ fn main() {
             "record" => {
                 i18n::set(&look::Look::load("shot").lang);
                 std::process::exit(record::run(&args[1..], &cfg::Cfg::load()));
+            }
+            "gif" | "trim" => {
+                i18n::set(&look::Look::load("shot").lang);
+                std::process::exit(convert::cli(a, &args[1..]));
             }
             "ocr" => {
                 i18n::set(&look::Look::load("shot").lang);

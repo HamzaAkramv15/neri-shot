@@ -65,4 +65,12 @@ const UK: &[(&str, &str)] = &[
     ("recording did not stop", "запис не зупинився"),
     ("wf-recorder (pid {}) is still finishing {}; run the shortcut again in a minute", "wf-recorder (pid {}) ще дописує {}; повтори поєднання за хвилину"),
     ("wf-recorder stopped at once: check the folder {} and that screen capture is allowed", "wf-recorder одразу завершився: перевір теку {} і чи дозволено захоплення екрана"),
+    ("ffmpeg is needed", "потрібен ffmpeg"),
+    ("GIFs and trimming need ffmpeg (sudo dnf install ffmpeg)", "для GIF і обрізання потрібна програма ffmpeg (sudo dnf install ffmpeg)"),
+    ("no such file", "файлу немає"),
+    ("GIF ready", "GIF готовий"),
+    ("the GIF failed", "GIF не вдався"),
+    ("recording trimmed", "запис обрізано"),
+    ("trimming failed", "обрізання не вдалося"),
+    ("to GIF", "у GIF"),
 ];
