@@ -195,7 +195,7 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
                     ui.cv.ants(*r, t.ember, 4, ph);
                     let tw = ui.f.width(PX, title).min(r.w - 20) + 20;
                     let tr = R::new(r.x + 8, r.y + 8, tw, 24);
-                    ui.cv.pxbox(tr, &BoxStyle::new(t.panel.alpha(0.95), t.red).shadow(2));
+                    neri_px::orbit::panel(ui, tr, true, &BoxStyle::new(t.panel.alpha(0.95), t.red).shadow(2));
                     ui.cv.text_in(ui.f, PX, R::new(tr.x + 10, tr.y, tr.w - 14, tr.h), title, t.text);
                 }
             }
@@ -221,7 +221,7 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
         let sw = ui.f.width(PX, &s) + 16;
         let ly = if r.y > 30 { r.y - 28 } else { r.y + 6 };
         let lr = R::new(r.x, ly, sw, 22);
-        ui.cv.pxbox(lr, &BoxStyle::new(t.panel.alpha(0.95), t.border));
+        neri_px::orbit::panel(ui, lr, true, &BoxStyle::new(t.panel.alpha(0.95), t.border));
         ui.cv.text_center(ui.f, PX, lr, &s, t.text);
         toolbar(ui, sn, r, w, h);
     } else {
@@ -247,7 +247,7 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
         if t0.elapsed().as_millis() < 1600 {
             let sw = ui.w(PX, s) + 32;
             let r = R::new((w - sw) / 2, h - 80, sw, 30);
-            ui.cv.pxbox(r, &BoxStyle::new(t.panel.alpha(0.96), t.red).shadow(3));
+            neri_px::orbit::panel(ui, r, true, &BoxStyle::new(t.panel.alpha(0.96), t.red).shadow(3));
             ui.text_center(PX, r, s, t.text);
             ui.anim = true;
         }
@@ -273,7 +273,7 @@ pub(crate) fn loupe(ui: &mut Ui, img: &Img, px: i32, py: i32, w: i32, h: i32) {
         y = py - 28 - side - 46;
     }
     let fr = R::new(x - 4, y - 4, side + 8, side + 52);
-    ui.cv.pxbox(fr, &BoxStyle::new(t.panel.alpha(0.98), t.red).shadow(4));
+    neri_px::orbit::panel(ui, fr, false, &BoxStyle::new(t.panel.alpha(0.98), t.red).shadow(4));
     // масштаб снимка к экрану (HiDPI)
     let k = img.w as f32 / w.max(1) as f32;
     let (cx, cy) = ((px as f32 * k) as i32, (py as f32 * k) as i32);
@@ -307,20 +307,24 @@ pub(crate) fn top_bar(ui: &mut Ui, sn: &Snap, w: i32) {
     let rec_w = 108;
     let tw = bw * 3 + 8 * 2 + 16 + 44 + rec_w + 8;
     let r = R::new((w - tw) / 2, 18, tw, 44);
-    ui.cv.pxbox(r, &BoxStyle::new(t.panel.alpha(0.96), t.border.lerp(t.red, 0.5)).shadow(4));
+    neri_px::orbit::panel(ui, r, true, &BoxStyle::new(t.panel.alpha(0.96), t.border.lerp(t.red, 0.5)).shadow(4));
     ui.zone(r, Act::Btn("none"), Cur::Default);
     for (i, (m, label, icon, act)) in modes.iter().enumerate() {
         let br = R::new(r.x + 8 + i as i32 * (bw + 8), r.y + 7, bw, 30);
         let icon = if *icon == "crop_" { "rect" } else { icon };
-        ui.button(br, label, icon, Tone::Ghost, sn.mode == *m, true, Act::Btn(act));
+        neri_px::orbit::btn(ui, br, label, icon, Tone::Ghost, sn.mode == *m, true, Act::Btn(act));
     }
-    ui.button(R::new(r.right() - 40, r.y + 7, 32, 30), "", "timer", Tone::Ghost, false, true, Act::Btn("delay"));
+    neri_px::orbit::btn(ui, R::new(r.right() - 40, r.y + 7, 32, 30), "", "timer", Tone::Ghost, false, true, Act::Btn("delay"));
     // запись экрана: область (если выделена) или весь монитор; идёт запись — кнопка её останавливает
     let on = crate::record::running().is_some();
     let rr = R::new(r.right() - 40 - 8 - rec_w, r.y + 7, rec_w, 30);
     let label = &if on { crate::tf!("стоп", "stop", "parar") } else { crate::tf!("запись", "record", "gravar") };
-    ui.button(rr, label, "", if on { Tone::Primary } else { Tone::Ghost }, on, true, Act::Btn("record"));
-    ui.cv.fill(R::new(rr.x + 10, rr.y + 11, 8, 8), if on { C(0xffffffff) } else { C(0xffe5484d) });
+    neri_px::orbit::btn(ui, rr, label, "", if on { Tone::Primary } else { Tone::Ghost }, on, true, Act::Btn("record"));
+    if neri_px::orbit::on() {
+        ui.cv.rounded(R::new(rr.x + 12, rr.cy() - 4, 8, 8), 4, if on { C(0xffffffff) } else { C(0xffe5484d) });
+    } else {
+        ui.cv.fill(R::new(rr.x + 10, rr.y + 11, 8, 8), if on { C(0xffffffff) } else { C(0xffe5484d) });
+    }
     let hint = match sn.mode {
         Mode::Area => "тяни — выделить · enter — весь экран · esc — отмена",
         Mode::Window => "щёлкни по окну · enter — окно под курсором · esc — отмена",
@@ -329,7 +333,7 @@ pub(crate) fn top_bar(ui: &mut Ui, sn: &Snap, w: i32) {
     };
     let hw = ui.w(PX, hint) + 24;
     let hr = R::new((w - hw) / 2, r.bottom() + 8, hw, 24);
-    ui.cv.pxbox(hr, &BoxStyle::new(t.bg.alpha(0.85), C(0)));
+    neri_px::orbit::panel(ui, hr, true, &BoxStyle::new(t.bg.alpha(0.85), C(0)));
     ui.text_center(PX, hr, hint, t.text_dim);
 }
 
@@ -351,12 +355,12 @@ pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {
         }
     }
     let r = R::new(x, y, tw, th);
-    ui.cv.pxbox(r, &BoxStyle::new(t.panel.alpha(0.97), t.border.lerp(t.red, 0.5)).shadow(4));
+    neri_px::orbit::panel(ui, r, true, &BoxStyle::new(t.panel.alpha(0.97), t.border.lerp(t.red, 0.5)).shadow(4));
     ui.zone(r, Act::Btn("none"), Cur::Default);
     let by = r.y + 7;
     let mut bx = r.x + 8;
     for (tool, icon, act, _) in TOOLS {
-        ui.button(R::new(bx, by, bs, bs), "", icon, Tone::Ghost, sn.tool == *tool, true, Act::Btn(act));
+        neri_px::orbit::btn(ui, R::new(bx, by, bs, bs), "", icon, Tone::Ghost, sn.tool == *tool, true, Act::Btn(act));
         bx += bs + 2;
     }
     bx += 4;
@@ -382,7 +386,7 @@ pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {
     for (k, sz) in [(0, 2), (1, 4), (2, 8)] {
         let br = R::new(bx, by, bs, bs);
         let on = sn.size == [2, 4, 8][k];
-        ui.button(br, "", "", Tone::Ghost, on, true, Act::Btn(["s:2", "s:4", "s:8"][k]));
+        neri_px::orbit::btn(ui, br, "", "", Tone::Ghost, on, true, Act::Btn(["s:2", "s:4", "s:8"][k]));
         let d = sz.max(2);
         ui.cv.fill(R::new(br.x + (bs - d) / 2, br.y + (bs - d) / 2, d, d), if on { C(0xffffffff) } else { t.text_dim });
         bx += bs + 2;
@@ -401,7 +405,7 @@ pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {
     acts.extend([("copy", "copy", true), ("down", "save", true), ("folder", "saveas", true), ("close", "close", true)]);
     for (icon, act, on) in acts {
         let tone = if act == "save" { Tone::Primary } else { Tone::Ghost };
-        ui.button(R::new(bx, by, bs, bs), "", icon, tone, false, on && !sn.busy, Act::Btn(act));
+        neri_px::orbit::btn(ui, R::new(bx, by, bs, bs), "", icon, tone, false, on && !sn.busy, Act::Btn(act));
         bx += bs + 2;
     }
     // подсказка к кнопке под курсором
@@ -413,7 +417,7 @@ pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {
         if let Some(tip) = tip {
             let tw2 = ui.w(PX, tip) + 18;
             let tr = R::new((*px - tw2 / 2).clamp(4, w - tw2 - 4), if r.y > 40 { r.y - 28 } else { r.bottom() + 6 }, tw2, 22);
-            ui.cv.pxbox(tr, &BoxStyle::new(t.panel, t.red));
+            neri_px::orbit::panel(ui, tr, true, &BoxStyle::new(t.panel, t.red));
             ui.text_center(PX, tr, tip, t.text);
         }
     }

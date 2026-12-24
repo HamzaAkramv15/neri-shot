@@ -172,7 +172,7 @@ pub fn draw(ui: &mut Ui, pk: &PickState, ptr: Option<(i32, i32)>, img: &Img, w: 
     let hint = "щёлк — цвет · Tab — формат · стрелки — по пикселю · A — акцентом · Esc — выход";
     let hw = ui.w(PX, hint) + 28;
     let hr = R::new((w - hw) / 2, 16, hw, 28);
-    ui.cv.pxbox(hr, &BoxStyle::new(t.panel.alpha(0.96), t.border.lerp(t.red, 0.5)).shadow(3));
+    neri_px::orbit::panel(ui, hr, true, &BoxStyle::new(t.panel.alpha(0.96), t.border.lerp(t.red, 0.5)).shadow(3));
     ui.text_center(PX, hr, hint, t.text);
     ui.zone(hr, Act::Btn("none"), Cur::Default);
     // the strip of the last picks
@@ -181,7 +181,7 @@ pub fn draw(ui: &mut Ui, pk: &PickState, ptr: Option<(i32, i32)>, img: &Img, w: 
         let n = pk.history.len();
         let strip_w = (n as i32 * (sw + 6) + 6 + 128).max(470);
         let sr = R::new((w - strip_w) / 2, h - 86, strip_w, 70);
-        ui.cv.pxbox(sr, &BoxStyle::new(t.panel.alpha(0.96), t.border.lerp(t.red, 0.5)).shadow(4));
+        neri_px::orbit::panel(ui, sr, false, &BoxStyle::new(t.panel.alpha(0.96), t.border.lerp(t.red, 0.5)).shadow(4));
         ui.zone(sr, Act::Btn("none"), Cur::Default);
         for (i, c) in pk.history.iter().enumerate() {
             let r = R::new(sr.x + 8 + i as i32 * (sw + 6), sr.y + 8, sw, sw);
@@ -201,13 +201,13 @@ pub fn draw(ui: &mut Ui, pk: &PickState, ptr: Option<(i32, i32)>, img: &Img, w: 
             format(newest, pk.fmt)
         };
         ui.text_in(PX, R::new(sr.x + 8, sr.y + 44, sr.w - 140, 20), &line, t.text_dim);
-        ui.button(R::new(sr.right() - 118, sr.y + 40, 110, 24), "акцентом", "drop", Tone::Ghost, false, true, Act::Btn("pick:accent"));
+        neri_px::orbit::btn(ui, R::new(sr.right() - 118, sr.y + 40, 110, 24), "акцентом", "drop", Tone::Ghost, false, true, Act::Btn("pick:accent"));
     }
     if let Some((s, at)) = &pk.note {
         if at.elapsed().as_millis() < 1600 {
             let nw = ui.w(PX, s) + 32;
             let nr = R::new((w - nw) / 2, h - 130, nw, 30);
-            ui.cv.pxbox(nr, &BoxStyle::new(t.panel.alpha(0.96), t.red).shadow(3));
+            neri_px::orbit::panel(ui, nr, true, &BoxStyle::new(t.panel.alpha(0.96), t.red).shadow(3));
             ui.text_center(PX, nr, s, t.text);
             ui.anim = true;
         }
@@ -228,7 +228,7 @@ fn loupe(ui: &mut Ui, pk: &PickState, img: &Img, px: i32, py: i32, w: i32, h: i3
         y = (py - 30 - side - 54).max(60);
     }
     let fr = R::new(x - 4, y - 4, side + 8, side + 60);
-    ui.cv.pxbox(fr, &BoxStyle::new(t.panel.alpha(0.98), t.red).shadow(4));
+    neri_px::orbit::panel(ui, fr, false, &BoxStyle::new(t.panel.alpha(0.98), t.red).shadow(4));
     let k = img.w as f32 / w.max(1) as f32;
     let (cx, cy) = ((px as f32 * k) as i32, (py as f32 * k) as i32);
     for j in 0..n {
