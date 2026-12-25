@@ -121,11 +121,13 @@ fn shot(args: &[String]) -> i32 {
     let mut out = PathBuf::from("shots");
     let mut lang = String::new();
     let mut frame = None;
+    let mut scale = 1.0f32;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "-o" => out = it.next().map(PathBuf::from).unwrap_or(out),
             "--lang" => lang = it.next().cloned().unwrap_or_default(),
+            "--scale" => scale = it.next().and_then(|v| v.parse().ok()).unwrap_or(1.0),
             // настоящий кадр экрана под оверлеем (картинки для README)
             "--frame" => frame = it.next().and_then(|f| image::open(f).ok()).map(|i| i.to_rgb8()),
             _ => {}
@@ -148,7 +150,7 @@ fn shot(args: &[String]) -> i32 {
     let mut ic = icons::Icons::new("");
     let t0 = std::time::Instant::now();
     let mut bad = 0;
-    for (name, edit) in [("pick", false), ("edit", true), ("colour", false), ("help", true), ("anchor", false)] {
+    for (name, edit) in [("pick", false), ("edit", true), ("colour", false), ("help", true), ("anchor", false), ("reading", true), ("qr-none", true), ("text-none", true)] {
         let mut sn = snap::Snap::mock(w, h, edit, &look.theme, frame_px.clone());
         // пипетка: лента выбранных, формат, надпись «скопировано»
         if name == "colour" {
@@ -164,13 +166,20 @@ fn shot(args: &[String]) -> i32 {
             sn.sel = Some((String::new(), neri_px::gfx::R::new(k(300), k(200), k(420), k(260))));
             sn.ptr = Some((String::new(), k(719), k(459)));
         }
-        let mut buf = vec![0u32; (w * h) as usize];
-        let mut ui = ui::Ui { cv: gfx::Canvas::new(&mut buf, w, h), f: &mut fonts, ic: &mut ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: false, tr: i18n::tr };
+        match name {
+            "reading" => sn.note = Some(snap::Note::Reading(true)),
+            "qr-none" => sn.note = Some(snap::Note::NotFound(true)),
+            "text-none" => sn.note = Some(snap::Note::NotFound(false)),
+            _ => {}
+        }
+        let (pw, ph) = neri_px::gfx::phys(w, h, scale as f64);
+        let mut buf = vec![0u32; (pw * ph) as usize];
+        let mut ui = ui::Ui { cv: gfx::Canvas::scaled(&mut buf, w, h, scale), f: &mut fonts, ic: &mut ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: false, tr: i18n::tr };
         draw::draw(&mut ui, &sn, true, t0, "", w, h);
         drop(ui);
         let rgba: Vec<u8> = buf.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();
         let f = out.join(format!("{name}.png"));
-        if image::save_buffer(&f, &rgba, w as u32, h as u32, image::ExtendedColorType::Rgba8).is_err() {
+        if image::save_buffer(&f, &rgba, pw as u32, ph as u32, image::ExtendedColorType::Rgba8).is_err() {
             bad += 1;
         }
         println!("{}", f.display());

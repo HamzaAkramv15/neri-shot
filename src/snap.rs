@@ -77,6 +77,15 @@ pub(crate) enum Drag {
     Draw,
 }
 
+/// what the text / QR reader tells on the overlay while it works and when it found nothing
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Note {
+    /// reading the picture (qr or text)
+    Reading(bool),
+    /// nothing found (qr or text)
+    NotFound(bool),
+}
+
 pub struct Snap {
     pub imgs: HashMap<String, Rc<Img>>,
     pub mode: Mode,
@@ -92,6 +101,8 @@ pub struct Snap {
     /// окна на видимых рабочих столах: монитор, рамка, заголовок
     pub wins: Vec<(String, R, String)>,
     pub busy: bool,
+    /// the state card over the overlay (reading, nothing found)
+    pub note: Option<Note>,
     pub hint: Option<(String, Instant)>,
     /// есть tesseract / zbarimg: кнопки «текст» и «QR» в панели
     pub ocr: bool,
@@ -165,6 +176,7 @@ impl Snap {
             flash: None,
             wins: vec![],
             busy: false,
+            note: None,
             hint: None,
             ocr: true,
             qr: true,
@@ -271,7 +283,7 @@ impl App {
             return;
         }
         let outs: Vec<String> = imgs.keys().cloned().collect();
-        let mut sn = Snap { imgs: imgs.into_iter().map(|(k, v)| (k, Rc::new(v))).collect(), mode, sel: None, drag: None, tool: Tool::Select, color: 0, size: 4, marks: vec![], redo: vec![], ptr: None, flash: None, wins, busy: false, hint: None, ocr: neri_px::paths::find_exe("tesseract").is_some(), qr: neri_px::paths::find_exe("zbarimg").is_some(), pick: (mode == Mode::Pick).then(crate::pick::PickState::load), help: false, hide: false, anchor: None };
+        let mut sn = Snap { imgs: imgs.into_iter().map(|(k, v)| (k, Rc::new(v))).collect(), mode, sel: None, drag: None, tool: Tool::Select, color: 0, size: 4, marks: vec![], redo: vec![], ptr: None, flash: None, wins, busy: false, note: None, hint: None, ocr: neri_px::paths::find_exe("tesseract").is_some(), qr: neri_px::paths::find_exe("zbarimg").is_some(), pick: (mode == Mode::Pick).then(crate::pick::PickState::load), help: false, hide: false, anchor: None };
         let focus = self.focus_out(&outs);
         if mode == Mode::Screen {
             let (w, h) = self.output_size(&focus);
@@ -311,6 +323,18 @@ impl App {
         let colors = Snap::colors(&self.look.theme);
         let Some(sn) = &mut self.snap else { return false };
         let (xi, yi) = ((x as i32).clamp(0, w - 1), (y as i32).clamp(0, h - 1));
+        // the state card owns the pointer: its button works, a click beside it goes back to the picture
+        if let Some(n) = sn.note {
+            sn.ptr = Some((out, xi, yi));
+            if on_btn {
+                return false;
+            }
+            if kind == 1 && matches!(n, Note::NotFound(_)) {
+                sn.note = None;
+            }
+            self.dirty();
+            return true;
+        }
         if sn.flash.is_some() || sn.busy {
             // снимок сделан: курсор нужен только snap_tick — ушёл ли он из угла
             sn.ptr = Some((out, xi, yi));
@@ -528,6 +552,14 @@ impl App {
                 }
                 "ocr" | "qr" => self.snap_read(a == "qr"),
                 "close" => self.snap_close(),
+                // nothing found: back to the picture, or to choosing the area again
+                "read_back" => sn.note = None,
+                "read_again" => {
+                    sn.note = None;
+                    if sn.mode == Mode::Area && sn.marks.is_empty() {
+                        sn.sel = None;
+                    }
+                }
                 _ => {}
             }
         }
@@ -569,6 +601,18 @@ impl App {
             return;
         }
         let Some(sn) = &self.snap else { return };
+        // the state card: Esc backs out of it (a reading is cut short), Enter takes its button
+        if let Some(n) = sn.note {
+            use smithay_client_toolkit::seat::keyboard::Keysym;
+            match (e.keysym, n) {
+                (Keysym::Escape, Note::Reading(_)) => self.snap_close(),
+                (Keysym::Escape, Note::NotFound(_)) => self.snap_btn("read_back"),
+                (Keysym::Return | Keysym::KP_Enter, Note::NotFound(_)) => self.snap_btn("read_again"),
+                _ => {}
+            }
+            self.dirty();
+            return;
+        }
         // снимок уже сделан (вспышка) или ждёт диалога: второй пробел, enter или автоповтор
         // клавиши не делают второй снимок (#13)
         if sn.flash.is_some() || sn.busy {
@@ -879,7 +923,12 @@ impl App {
     /// (zbarimg); результат — в буфер обмена и уведомлением. Оверлей закрывается сразу, работа — в нити.
     pub fn snap_read(&mut self, qr: bool) {
         let Some((png, _)) = self.snap_render() else { return };
-        self.snap_close();
+        // the overlay stays: it shows the reading and, when nothing is found, says so with a way on
+        if let Some(sn) = &mut self.snap {
+            sn.busy = true;
+            sn.note = Some(Note::Reading(qr));
+        }
+        self.dirty();
         let tx = self.tx.clone();
         self.work(move || {
             if !qr {
@@ -915,10 +964,21 @@ impl App {
         let title = if qr { "QR-код" } else { "текст со снимка" };
         match text {
             Some(t) => {
+                if self.snap.is_some() {
+                    self.snap_close();
+                }
                 let short: String = t.chars().take(160).collect();
                 self.toast_note(&crate::tf!("{} — в буфере", "{}: copied", "{}: copiado", crate::i18n::tr(title)), &short);
             }
-            None => self.toast_note(title, if qr { "QR-код не найден" } else { "текст не распознан" }),
+            None => {
+                if let Some(sn) = self.snap.as_mut().filter(|s| s.note.is_some()) {
+                    sn.busy = false;
+                    sn.note = Some(Note::NotFound(qr));
+                    self.dirty();
+                } else {
+                    self.toast_note(title, if qr { "QR-код не найден" } else { "текст не распознан" });
+                }
+            }
         }
     }
 

@@ -154,4 +154,9 @@ const PAIRS: &[(&str, &str)] = &[
     ("щёлкни или enter — весь монитор · esc — отмена", "click or enter for the whole monitor · esc to cancel"),
     ("щёлкни по окну · enter — окно под курсором · esc — отмена", "click a window · enter for the one under the cursor · esc to cancel"),
     ("экран", "screen"),
+    ("ищу QR-код…", "looking for a QR code…"),
+    ("читаю текст…", "reading the text…"),
+    ("в области нет кода: выбери область побольше и чётче", "no code in the area: choose a bigger, sharper area"),
+    ("в области нет текста, который удалось прочитать: выбери область побольше", "no readable text in the area: choose a bigger area"),
+    ("выбрать заново", "choose again"),
 ];

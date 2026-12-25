@@ -267,10 +267,36 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
             ui.anim = true;
         }
     }
+    if let Some(n) = sn.note {
+        read_card(ui, n, w, h);
+    }
     ui.zone(R::new(0, 0, w, h), Act::Block, Cur::Default);
     // зоны кнопок должны быть поверх «фона»: переставим фон в начало
     if let Some(bg) = ui.zones.pop() {
         ui.zones.insert(0, bg);
+    }
+}
+
+/// the state card of the reader: a veil over the picture, then "reading…" or "nothing found" with a way on
+fn read_card(ui: &mut Ui, n: Note, w: i32, h: i32) {
+    use neri_px::states::{self, Size, State};
+    let k = neri_px::orbit::tok(ui);
+    ui.cv.fill(R::new(0, 0, w, h), k.roles.background.alpha(0.78));
+    let (cw, ch) = (440.min(w - 32), if matches!(n, Note::Reading(_)) { 230 } else { 320 }.min(h - 32));
+    let card = R::new((w - cw) / 2, (h - ch) / 2, cw, ch);
+    let fill = k.glass.popup_solid;
+    ui.cv.glass(card, k.radii.lg + 4, fill.alpha((fill.a() as f32 / 255.0).max(0.98)), k.border.glass, k.border.highlight, 6);
+    let card = card.inset(8);
+    ui.zone(card, Act::Block, Cur::Default);
+    match n {
+        Note::Reading(qr) => {
+            states::loading_state(ui, card, if qr { "ищу QR-код…" } else { "читаю текст…" });
+            ui.anim = true;
+        }
+        Note::NotFound(qr) => {
+            let (icon, title, line) = if qr { ("qr", "QR-код не найден", "в области нет кода: выбери область побольше и чётче") } else { ("text", "текст не распознан", "в области нет текста, который удалось прочитать: выбери область побольше") };
+            states::show(ui, card, State::empty(icon, title, line).size(Size::Full).action("выбрать заново", Act::Btn("read_again")));
+        }
     }
 }
 

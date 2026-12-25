@@ -48,4 +48,9 @@ const PT_BR: &[(&str, &str)] = &[
     ("thickness · wheel", "espessura · roda do mouse"),
     ("undo · ctrl+z", "desfazer · ctrl+z"),
     ("window", "janela"),
+    ("looking for a QR code…", "procurando um código QR…"),
+    ("reading the text…", "lendo o texto…"),
+    ("no code in the area: choose a bigger, sharper area", "não há código na área: escolha uma área maior e mais nítida"),
+    ("no readable text in the area: choose a bigger area", "não há texto legível na área: escolha uma área maior"),
+    ("choose again", "escolher de novo"),
 ];
