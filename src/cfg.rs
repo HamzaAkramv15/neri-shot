@@ -29,11 +29,13 @@ pub struct Cfg {
     pub record_quality: String,
     /// после записи сразу сделать копию для мессенджеров (до 16 МБ)
     pub record_share: bool,
+    /// the mouse pointer is part of the picture (Ctrl+P in the overlay)
+    pub pointer: bool,
 }
 
 impl Default for Cfg {
     fn default() -> Cfg {
-        Cfg { dir: String::new(), copy: true, save: true, loupe: true, notify: true, delay: 3, confirm: "space".into(), prefix: "neri".into(), record_audio: "off".into(), record_dir: String::new(), record_fps: 0, record_quality: "normal".into(), record_share: false }
+        Cfg { dir: String::new(), copy: true, save: true, loupe: true, notify: true, delay: 3, confirm: "space".into(), prefix: "neri".into(), record_audio: "off".into(), record_dir: String::new(), record_fps: 0, record_quality: "normal".into(), record_share: false, pointer: false }
     }
 }
 

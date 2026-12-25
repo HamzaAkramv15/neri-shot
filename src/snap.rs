@@ -6,7 +6,7 @@
 
 pub use crate::draw::paint;
 use crate::app::{App, Msg};
-use smithay_client_toolkit::seat::keyboard::{KeyEvent, Keysym};
+use smithay_client_toolkit::seat::keyboard::KeyEvent;
 use std::collections::HashMap;
 use neri_px::gfx::{Canvas, Img, C, R};
 use std::path::PathBuf;
@@ -98,6 +98,12 @@ pub struct Snap {
     pub qr: bool,
     /// пипетка (`neri-shot pick`): формат, история, точка стрелок
     pub pick: Option<crate::pick::PickState>,
+    /// the cheat sheet (`?`) is open
+    pub help: bool,
+    /// the marks are hidden (H): neither shown nor saved
+    pub hide: bool,
+    /// keyboard area: the first corner is set, the arrows pull the second
+    pub anchor: Option<(i32, i32)>,
 }
 
 impl Snap {
@@ -163,6 +169,9 @@ impl Snap {
             ocr: true,
             qr: true,
             pick: None,
+            help: false,
+            hide: false,
+            anchor: None,
         }
     }
 }
@@ -262,7 +271,7 @@ impl App {
             return;
         }
         let outs: Vec<String> = imgs.keys().cloned().collect();
-        let mut sn = Snap { imgs: imgs.into_iter().map(|(k, v)| (k, Rc::new(v))).collect(), mode, sel: None, drag: None, tool: Tool::Select, color: 0, size: 4, marks: vec![], redo: vec![], ptr: None, flash: None, wins, busy: false, hint: None, ocr: neri_px::paths::find_exe("tesseract").is_some(), qr: neri_px::paths::find_exe("zbarimg").is_some(), pick: (mode == Mode::Pick).then(crate::pick::PickState::load) };
+        let mut sn = Snap { imgs: imgs.into_iter().map(|(k, v)| (k, Rc::new(v))).collect(), mode, sel: None, drag: None, tool: Tool::Select, color: 0, size: 4, marks: vec![], redo: vec![], ptr: None, flash: None, wins, busy: false, hint: None, ocr: neri_px::paths::find_exe("tesseract").is_some(), qr: neri_px::paths::find_exe("zbarimg").is_some(), pick: (mode == Mode::Pick).then(crate::pick::PickState::load), help: false, hide: false, anchor: None };
         let focus = self.focus_out(&outs);
         if mode == Mode::Screen {
             let (w, h) = self.output_size(&focus);
@@ -559,68 +568,122 @@ impl App {
         if self.pick_key(e) {
             return;
         }
-        let (ctrl, shift) = (self.mods.ctrl, self.mods.shift);
-        let ptr_w = self.snap.as_ref().and_then(|s| s.ptr.as_ref()).map(|p| self.output_size(&p.0).0).unwrap_or(1);
-        let Some(sn) = &mut self.snap else { return };
+        let Some(sn) = &self.snap else { return };
         // снимок уже сделан (вспышка) или ждёт диалога: второй пробел, enter или автоповтор
         // клавиши не делают второй снимок (#13)
         if sn.flash.is_some() || sn.busy {
             return;
         }
-        let raw = e.raw_code;
-        match e.keysym {
-            Keysym::Escape => {
-                if sn.sel.is_some() && sn.mode != Mode::Screen && !sn.marks.is_empty() {
+        let ctx = crate::keys::Ctx { sel: sn.sel.is_some(), mode: sn.mode, help: sn.help };
+        let cmd = crate::keys::map(&crate::keys::press(e, &self.mods), &ctx);
+        self.snap_cmd(cmd);
+        self.dirty();
+    }
+
+    /// the output the keyboard works on: the one under the pointer, else the selected one, else the focused one
+    fn kb_out(&mut self) -> Option<(String, i32, i32)> {
+        let sn = self.snap.as_ref()?;
+        let name = sn.ptr.as_ref().map(|p| p.0.clone()).or_else(|| sn.sel.as_ref().map(|s| s.0.clone())).or_else(|| {
+            let outs: Vec<String> = sn.imgs.keys().cloned().collect();
+            Some(self.focus_out(&outs))
+        })?;
+        let (w, h) = self.output_size(&name);
+        Some((name, w, h))
+    }
+
+    /// the pointer of the keyboard: where the mouse is, else the middle of the monitor (and it becomes the pointer)
+    fn kb_ptr(&mut self) -> Option<(String, i32, i32, i32, i32)> {
+        let (name, w, h) = self.kb_out()?;
+        let sn = self.snap.as_mut()?;
+        let (x, y) = sn.ptr.as_ref().filter(|p| p.0 == name).map(|p| (p.1, p.2)).unwrap_or((w / 2, h / 2));
+        sn.ptr = Some((name.clone(), x, y));
+        Some((name, x, y, w, h))
+    }
+
+    /// a region for a key that needs one: the window under the pointer in window mode, else the whole monitor
+    fn kb_ensure_sel(&mut self) -> bool {
+        if self.snap.as_ref().is_some_and(|s| s.sel.is_some()) {
+            return true;
+        }
+        let Some((out, x, y, w, h)) = self.kb_ptr() else { return false };
+        let Some(sn) = &mut self.snap else { return false };
+        let screen = R::new(0, 0, w, h);
+        let win = sn.wins.iter().find(|(o, r, _)| *o == out && r.contains(x as f64, y as f64)).map(|w| w.1.inter(&screen));
+        sn.sel = Some((out, if sn.mode == Mode::Window { win.unwrap_or(screen) } else { screen }));
+        sn.anchor = None;
+        true
+    }
+
+    /// carry out one command of the keyboard map (keys.rs)
+    fn snap_cmd(&mut self, cmd: crate::keys::Cmd) {
+        use crate::keys::{self, Cmd};
+        match cmd {
+            Cmd::None => {}
+            Cmd::Help => {
+                if let Some(sn) = &mut self.snap {
+                    sn.help = !sn.help;
+                }
+            }
+            Cmd::Cancel => {
+                let Some(sn) = &mut self.snap else { return };
+                if sn.help {
+                    sn.help = false;
+                } else if sn.anchor.is_some() {
+                    sn.anchor = None;
+                    sn.sel = None;
+                } else if sn.sel.is_some() && sn.mode != Mode::Screen && !sn.marks.is_empty() {
                     sn.marks.clear();
                 } else if sn.sel.is_some() && sn.mode == Mode::Area {
                     sn.sel = None;
                 } else {
                     self.snap_close();
-                    return;
                 }
             }
-            Keysym::Return | Keysym::KP_Enter | Keysym::space => {
-                if sn.sel.is_none() {
-                    // окно под курсором или весь монитор
-                    let p = sn.ptr.clone();
-                    let out = p.as_ref().map(|p| p.0.clone()).unwrap_or_else(|| sn.imgs.keys().next().cloned().unwrap_or_default());
-                    let win = p.as_ref().and_then(|(o, x, y)| sn.wins.iter().find(|(wo, r, _)| wo == o && r.contains(*x as f64, *y as f64))).map(|w| w.1);
-                    let full = sn.imgs.get(&out).map(|i| R::new(0, 0, i.w, i.h)).unwrap_or_default();
-                    sn.sel = Some((out, if sn.mode == Mode::Window { win.unwrap_or(full) } else { full }));
-                    if e.keysym == Keysym::space {
-                        self.dirty();
-                        return;
+            Cmd::Confirm => {
+                if let Some(sn) = &mut self.snap {
+                    if let (Some(a), Some((o, x, y))) = (sn.anchor.take(), sn.ptr.clone()) {
+                        sn.sel = Some((o, norm(a.0, a.1, x, y)));
                     }
                 }
-                self.snap_done();
-                return;
-            }
-            Keysym::Left | Keysym::Right | Keysym::Up | Keysym::Down => {
-                if let Some((_, r)) = &mut sn.sel {
-                    let d = if shift { 10 } else { 1 };
-                    let (dx, dy) = match e.keysym {
-                        Keysym::Left => (-d, 0),
-                        Keysym::Right => (d, 0),
-                        Keysym::Up => (0, -d),
-                        _ => (0, d),
-                    };
-                    if ctrl {
-                        r.w = (r.w + dx).max(4);
-                        r.h = (r.h + dy).max(4);
-                    } else {
-                        r.x += dx;
-                        r.y += dy;
-                    }
+                if self.kb_ensure_sel() {
+                    self.snap_done();
                 }
             }
-            Keysym::Tab => {
-                sn.mode = match sn.mode {
-                    Mode::Area => Mode::Window,
-                    Mode::Window => Mode::Screen,
-                    Mode::Screen | Mode::Pick => Mode::Area,
-                };
-                let m = sn.mode;
-                if self.window_pick_instead() {
+            Cmd::Begin => {
+                let Some(sn) = &self.snap else { return };
+                let (has_sel, anchored, mode) = (sn.sel.is_some(), sn.anchor.is_some(), sn.mode);
+                if anchored {
+                    // the second corner is fixed
+                    if let Some(sn) = &mut self.snap {
+                        sn.anchor = None;
+                    }
+                } else if has_sel {
+                    // a region is there: Space is "done", as it always was
+                    self.snap_done();
+                } else if mode == Mode::Area {
+                    let Some((out, x, y, ..)) = self.kb_ptr() else { return };
+                    if let Some(sn) = &mut self.snap {
+                        sn.anchor = Some((x, y));
+                        sn.sel = Some((out, norm(x, y, x, y)));
+                    }
+                } else {
+                    self.kb_ensure_sel();
+                }
+            }
+            Cmd::SelectAll => {
+                let Some((out, w, h)) = self.kb_out() else { return };
+                if let Some(sn) = &mut self.snap {
+                    sn.sel = Some((out, R::new(0, 0, w, h)));
+                    sn.anchor = None;
+                    sn.marks.clear();
+                }
+            }
+            Cmd::Mode(m) => {
+                if let Some(sn) = &mut self.snap {
+                    sn.mode = m;
+                    sn.anchor = None;
+                }
+                if m == Mode::Window && self.window_pick_instead() {
                     return;
                 }
                 self.snap_hint(match m {
@@ -629,60 +692,151 @@ impl App {
                     Mode::Screen | Mode::Pick => "экран",
                 });
             }
-            _ if ctrl => match raw {
-                44 => {
-                    // ctrl+z / ctrl+shift+z
-                    if shift {
-                        if let Some(m) = sn.redo.pop() {
-                            sn.marks.push(m);
-                        }
-                    } else if let Some(m) = sn.marks.pop() {
+            Cmd::CycleMode(d) => {
+                let Some(sn) = &self.snap else { return };
+                let m = keys::cycle_mode(sn.mode, d);
+                self.snap_cmd(Cmd::Mode(m));
+            }
+            Cmd::Move(dx, dy) => {
+                let Some((out, x, y, w, h)) = self.kb_ptr() else { return };
+                let Some(sn) = &mut self.snap else { return };
+                if let Some(a) = sn.anchor {
+                    // the second corner of a keyboard area
+                    let (nx, ny) = ((x + dx).clamp(0, w - 1), (y + dy).clamp(0, h - 1));
+                    sn.ptr = Some((out.clone(), nx, ny));
+                    sn.sel = Some((out, norm(a.0, a.1, nx, ny)));
+                } else if let Some((so, r)) = sn.sel.clone() {
+                    sn.sel = Some((so, keys::clamp_move(r, dx, dy, w, h)));
+                } else {
+                    sn.ptr = Some((out, (x + dx).clamp(0, w - 1), (y + dy).clamp(0, h - 1)));
+                }
+            }
+            Cmd::Grow(dx, dy) => {
+                let Some((_, w, h)) = self.kb_out() else { return };
+                if let Some((_, r)) = self.snap.as_mut().and_then(|s| s.sel.as_mut()) {
+                    *r = keys::clamp_grow(*r, dx, dy, w, h);
+                }
+            }
+            Cmd::Window(d) => {
+                let Some((out, w, h)) = self.kb_out() else { return };
+                if self.window_pick_instead() {
+                    return;
+                }
+                let Some(sn) = &mut self.snap else { return };
+                sn.mode = Mode::Window;
+                let screen = R::new(0, 0, w, h);
+                let list: Vec<R> = sn.wins.iter().filter(|(o, ..)| *o == out).map(|w| w.1.inter(&screen)).collect();
+                if list.is_empty() {
+                    return;
+                }
+                let at = sn.sel.as_ref().and_then(|s| list.iter().position(|r| *r == s.1)).or_else(|| sn.ptr.as_ref().and_then(|p| list.iter().position(|r| r.contains(p.1 as f64, p.2 as f64))));
+                let i = match at {
+                    Some(i) => (i as i32 + d).rem_euclid(list.len() as i32) as usize,
+                    None => if d < 0 { list.len() - 1 } else { 0 },
+                };
+                sn.sel = Some((out, list[i]));
+                sn.marks.clear();
+                sn.anchor = None;
+            }
+            Cmd::Tool(t) => {
+                if let Some(sn) = &mut self.snap {
+                    sn.tool = t;
+                }
+            }
+            Cmd::Edit => {
+                if self.kb_ensure_sel() {
+                    if let Some(sn) = &mut self.snap {
+                        sn.tool = Tool::Pen;
+                        sn.hide = false;
+                    }
+                }
+            }
+            Cmd::Colour(d) => {
+                if let Some(sn) = &mut self.snap {
+                    sn.color = keys::step_colour(sn.color, d, COLOR_ACTS.len());
+                    if sn.tool == Tool::Select || sn.tool == Tool::Mosaic {
+                        sn.tool = Tool::Pen;
+                    }
+                }
+            }
+            Cmd::Size(d) => {
+                if let Some(sn) = &mut self.snap {
+                    sn.size = keys::step_size(sn.size, d);
+                }
+            }
+            Cmd::Undo => {
+                if let Some(sn) = &mut self.snap {
+                    if let Some(m) = sn.marks.pop() {
                         sn.redo.push(m);
                     }
                 }
-                21 => {
+            }
+            Cmd::Redo => {
+                if let Some(sn) = &mut self.snap {
                     if let Some(m) = sn.redo.pop() {
                         sn.marks.push(m);
                     }
                 }
-                46 => {
-                    if sn.sel.is_some() {
-                        self.snap_finish(true, false, false);
-                        return;
-                    }
-                    // без выделения — цвет под курсором
-                    if let Some((o, x, y)) = sn.ptr.clone() {
-                        if let Some(img) = sn.imgs.get(&o) {
-                            let k = img.w as f32 / ptr_w.max(1) as f32;
-                            let (cx, cy) = ((x as f32 * k) as i32, (y as f32 * k) as i32);
-                            let c = img.px[(cy.clamp(0, img.h - 1) * img.w + cx.clamp(0, img.w - 1)) as usize] & 0xffffff;
-                            copy_text(&format!("#{c:06x}"));
-                            self.snap_hint(&crate::tf!("цвет #{:06x} скопирован", "colour #{:06x} copied", "cor #{:06x} copiada", c));
-                        }
-                    }
-                }
-                31 => {
-                    self.snap_finish(false, false, true);
-                    return;
-                }
-                _ => {}
-            },
-            _ => {
-                // 1–8: инструменты
-                if (2..=(TOOLS.len() as u32 + 1)).contains(&raw) {
-                    sn.tool = TOOLS[(raw - 2) as usize].0;
-                } else if raw == 33 && sn.sel.is_none() {
-                    // f — весь монитор под курсором
-                    sn.mode = Mode::Screen;
-                } else if raw == 17 {
-                    sn.mode = Mode::Window;
-                    if self.window_pick_instead() {
-                        return;
-                    }
+            }
+            Cmd::Annotations => {
+                if let Some(sn) = &mut self.snap {
+                    sn.hide = !sn.hide;
+                    let on = !sn.hide;
+                    self.snap_hint(&if on { crate::tf!("метки показаны", "marks shown", "marcas visíveis") } else { crate::tf!("метки скрыты (в файл не попадут)", "marks hidden (not saved)", "marcas ocultas (não salvas)") });
                 }
             }
+            Cmd::Copy => {
+                if self.snap.as_ref().is_some_and(|s| s.sel.is_some()) {
+                    self.snap_finish(true, false, false);
+                    return;
+                }
+                // без выделения — цвет под курсором
+                let Some((out, x, y, w, _)) = self.kb_ptr() else { return };
+                let Some(img) = self.snap.as_ref().and_then(|s| s.imgs.get(&out).cloned()) else { return };
+                let k = img.w as f32 / w.max(1) as f32;
+                let (cx, cy) = ((x as f32 * k) as i32, (y as f32 * k) as i32);
+                let c = img.px[(cy.clamp(0, img.h - 1) * img.w + cx.clamp(0, img.w - 1)) as usize] & 0xffffff;
+                copy_text(&format!("#{c:06x}"));
+                self.snap_hint(&crate::tf!("цвет #{:06x} скопирован", "colour #{:06x} copied", "cor #{:06x} copiada", c));
+            }
+            Cmd::Save => {
+                if self.kb_ensure_sel() {
+                    self.snap_finish(false, true, false);
+                }
+            }
+            Cmd::SaveAs => {
+                if self.kb_ensure_sel() {
+                    self.snap_finish(false, false, true);
+                }
+            }
+            Cmd::OpenFolder => {
+                let d = self.cfg.folder();
+                let _ = std::fs::create_dir_all(&d);
+                let _ = std::process::Command::new("xdg-open").arg(d).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+                self.snap_close();
+            }
+            Cmd::Delay => self.snap_btn("delay"),
+            Cmd::Record => self.snap_record(),
+            Cmd::Ocr | Cmd::Qr => {
+                let (ocr, qr) = self.snap.as_ref().map_or((false, false), |s| (s.ocr, s.qr));
+                let want_qr = cmd == Cmd::Qr;
+                if self.snap.as_ref().is_some_and(|s| s.sel.is_some()) && if want_qr { qr } else { ocr } {
+                    self.snap_read(want_qr);
+                } else {
+                    self.snap_hint(&if want_qr { crate::tf!("нужны выделение и zbarimg", "needs a region and zbarimg", "precisa de região e zbarimg") } else { crate::tf!("нужны выделение и tesseract", "needs a region and tesseract", "precisa de região e tesseract") });
+                }
+            }
+            Cmd::Pointer => {
+                // the pointer is part of the frozen picture: take the picture again with the other setting
+                self.cfg.pointer = !self.cfg.pointer;
+                self.cfg.save();
+                let mode = self.snap.as_ref().map(|s| s.mode).unwrap_or(Mode::Area);
+                let msg = if self.cfg.pointer { crate::tf!("курсор на снимках: вкл", "mouse pointer in shots: on", "ponteiro nas capturas: ligado") } else { crate::tf!("курсор на снимках: выкл", "mouse pointer in shots: off", "ponteiro nas capturas: desligado") };
+                self.snap_close();
+                self.toast_note(&msg, "");
+                self.restart_delayed(mode, 0);
+            }
         }
-        self.dirty();
     }
 
     /// собрать картинку: вырезать, нанести метки, закодировать в PNG
@@ -706,7 +860,7 @@ impl App {
         {
             let mut cv = Canvas::new(&mut buf, w, h);
             cv.blit(&img, -x0, -y0);
-            for m in &sn.marks {
+            for m in sn.marks.iter().filter(|_| !sn.hide) {
                 paint(&mut cv, &mut self.fonts, m, &img, (r.x, r.y), k, k, self.look.theme.on_accent);
             }
         }
@@ -874,7 +1028,8 @@ impl App {
 /// (ждёт нажатия до 30 с; вызывать в нити)
 pub(crate) fn announce(summary: &str, body: &str, thumb: &Img, path: Option<PathBuf>) {
     let actions: Vec<(String, String)> = if path.is_some() { vec![("default".to_string(), crate::i18n::tr("открыть").to_string()), ("folder".to_string(), crate::i18n::tr("в папке").to_string())] } else { vec![] };
-    let picked = crate::notify::send(summary, body, Some(thumb), &actions, 30);
+    let fallback = neri_px::paths::pictures();
+    let picked = crate::notify::send_open(summary, body, Some(thumb), &actions, 30, path.as_deref(), &fallback);
     let Some(p) = path else { return };
     match picked.as_deref() {
         Some("folder") => {

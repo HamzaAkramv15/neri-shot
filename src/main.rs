@@ -14,6 +14,7 @@ mod cfg;
 mod convert;
 mod draw;
 mod i18n;
+mod keys;
 mod notify;
 mod ocr;
 mod record;
@@ -147,11 +148,21 @@ fn shot(args: &[String]) -> i32 {
     let mut ic = icons::Icons::new("");
     let t0 = std::time::Instant::now();
     let mut bad = 0;
-    for (name, edit) in [("pick", false), ("edit", true), ("colour", false)] {
+    for (name, edit) in [("pick", false), ("edit", true), ("colour", false), ("help", true), ("anchor", false)] {
         let mut sn = snap::Snap::mock(w, h, edit, &look.theme, frame_px.clone());
         // пипетка: лента выбранных, формат, надпись «скопировано»
         if name == "colour" {
             sn.pick = Some(pick::PickState { fmt: pick::Fmt::Hex, history: vec![0x7e82a8, 0xc82828, 0x1a1622, 0xeceaf2, 0x3a9fd0], at: None, note: Some(("copied #7e82a8".into(), std::time::Instant::now())) });
+        }
+        if name == "help" {
+            sn.help = true;
+        }
+        // an area drawn from the keyboard: the first corner set, the arrows pull the second
+        if name == "anchor" {
+            let k = |v: i32| v * w / 1280;
+            sn.anchor = Some((k(300), k(200)));
+            sn.sel = Some((String::new(), neri_px::gfx::R::new(k(300), k(200), k(420), k(260))));
+            sn.ptr = Some((String::new(), k(719), k(459)));
         }
         let mut buf = vec![0u32; (w * h) as usize];
         let mut ui = ui::Ui { cv: gfx::Canvas::new(&mut buf, w, h), f: &mut fonts, ic: &mut ic, t: look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: false, tr: i18n::tr };

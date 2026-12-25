@@ -204,7 +204,7 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
     // метки
     if let Some(r) = sel {
         ui.cv.push_clip(r);
-        for m in &sn.marks {
+        for m in sn.marks.iter().filter(|_| !sn.hide) {
             paint(&mut ui.cv, ui.f, m, img, (0, 0), 1.0, img.w as f32 / w.max(1) as f32, t.on_accent);
         }
         ui.cv.pop_clip();
@@ -223,7 +223,12 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
         let lr = R::new(r.x, ly, sw, 22);
         neri_px::orbit::panel(ui, lr, true, &BoxStyle::new(t.panel.alpha(0.95), t.border));
         ui.cv.text_center(ui.f, PX, lr, &s, t.text);
-        toolbar(ui, sn, r, w, h);
+        if sn.anchor.is_some() {
+            top_bar(ui, sn, w);
+        } else {
+            toolbar(ui, sn, r, w, h);
+            editor_hint(ui, sn, w);
+        }
     } else {
         top_bar(ui, sn, w);
     }
@@ -251,6 +256,9 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
             ui.text_center(PX, r, s, t.text);
             ui.anim = true;
         }
+    }
+    if sn.help {
+        cheat_sheet(ui, w, h);
     }
     ui.zone(R::new(0, 0, w, h), Act::Block, Cur::Default);
     // зоны кнопок должны быть поверх «фона»: переставим фон в начало
@@ -325,16 +333,59 @@ pub(crate) fn top_bar(ui: &mut Ui, sn: &Snap, w: i32) {
     } else {
         ui.cv.fill(R::new(rr.x + 10, rr.y + 11, 8, 8), if on { C(0xffffffff) } else { C(0xffe5484d) });
     }
-    let hint = match sn.mode {
-        Mode::Area => "тяни — выделить · enter — весь экран · esc — отмена",
-        Mode::Window => "щёлкни по окну · enter — окно под курсором · esc — отмена",
-        Mode::Screen => "щёлкни или enter — весь монитор · esc — отмена",
-        Mode::Pick => "",
-    };
-    let hw = ui.w(PX, hint) + 24;
+    let hint = &crate::keys::hint(false, sn.mode, sn.anchor.is_some());
+    let hw = (ui.w(PX, hint) + 24).min(w - 16);
     let hr = R::new((w - hw) / 2, r.bottom() + 8, hw, 24);
     neri_px::orbit::panel(ui, hr, true, &BoxStyle::new(t.bg.alpha(0.85), C(0)));
     ui.text_center(PX, hr, hint, t.text_dim);
+}
+
+/// the hint line of the editor, at the top where the mode bar was
+pub(crate) fn editor_hint(ui: &mut Ui, sn: &Snap, w: i32) {
+    let t = ui.t;
+    let hint = &crate::keys::hint(true, sn.mode, false);
+    let hw = (ui.w(PX, hint) + 24).min(w - 16);
+    let hr = R::new((w - hw) / 2, 18, hw, 24);
+    neri_px::orbit::panel(ui, hr, true, &BoxStyle::new(t.bg.alpha(0.85), C(0)));
+    ui.text_center(PX, hr, hint, t.text_dim);
+}
+
+/// the cheat sheet (`?`): every key in four groups
+pub(crate) fn cheat_sheet(ui: &mut Ui, w: i32, h: i32) {
+    let t = ui.t;
+    ui.cv.fill(R::new(0, 0, w, h), t.bg.alpha(0.72));
+    let secs = crate::keys::sheet();
+    let (kw, lw, row, pad) = (150, 290, 24, 24);
+    let col_w = kw + lw + 16;
+    let colh = |i: usize| secs[i].1.len() as i32 * row + 40;
+    let left = colh(0) + colh(1);
+    let right = colh(2) + colh(3);
+    let ph = left.max(right) + 2 * pad + 36;
+    let pw = col_w * 2 + 3 * pad;
+    let (pw, ph) = (pw.min(w - 16), ph.min(h - 16));
+    let r = R::new((w - pw) / 2, (h - ph) / 2, pw, ph);
+    ui.cv.fill(r.inset(2), t.panel);
+    neri_px::orbit::panel(ui, r, false, &BoxStyle::new(t.panel, t.border).shadow(6));
+    ui.text_in(PX, R::new(r.x + pad, r.y + 14, r.w - 2 * pad, 22), &crate::tf!("Клавиши скриншота", "Screenshot keys", "Teclas da captura"), t.text);
+    let mut ys = [r.y + pad + 30, r.y + pad + 30];
+    for (i, (title, rows)) in secs.iter().enumerate() {
+        let c = i / 2;
+        let x = r.x + pad + c as i32 * (col_w + pad);
+        let y = &mut ys[c];
+        ui.text_in(PX, R::new(x, *y, col_w, 20), title, t.red);
+        *y += 26;
+        for (k, what) in rows {
+            let kr = R::new(x, *y, ui.w(PX, k) + 14, 20);
+            neri_px::orbit::panel(ui, kr, true, &BoxStyle::new(t.surface_hi.alpha(0.9), t.border));
+            ui.text_center(PX, kr, k, t.text);
+            let lx = x + kw.max(kr.w + 8);
+            ui.text_in(PX, R::new(lx, *y, x + col_w - lx, 20), what, t.text_dim);
+            *y += row;
+        }
+        *y += 14;
+    }
+    let foot = crate::tf!("любая клавиша — закрыть", "any key closes", "qualquer tecla fecha");
+    ui.text_center(PX, R::new(r.x, r.bottom() - 30, r.w, 20), &foot, t.text_faint);
 }
 
 pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {

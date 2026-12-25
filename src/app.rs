@@ -184,7 +184,8 @@ pub fn run(mode: Mode, delay: u32, look: Look, cfg: crate::cfg::Cfg, lock: Optio
         std::thread::sleep(Duration::from_millis(60));
     }
     let names = app.output_names();
-    let imgs: HashMap<String, Img> = names.iter().filter_map(|o| neri_px::gfx::grab_output(o).map(|i| (o.clone(), i))).collect();
+    let with_pointer = app.cfg.pointer;
+    let imgs: HashMap<String, Img> = names.iter().filter_map(|o| neri_px::gfx::grab_output_with(o, with_pointer).map(|i| (o.clone(), i))).collect();
     app.on_snap_ready(imgs, snap::niri_windows(), mode);
     loop {
         if ev.dispatch(Some(Duration::from_secs(1)), &mut app).is_err() {

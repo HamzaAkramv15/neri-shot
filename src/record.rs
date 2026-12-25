@@ -52,8 +52,11 @@ fn running_at(state: &Path, comm: &str, proc_root: &Path) -> Option<(i32, String
     alive_as(s.pid, comm, proc_root).then_some((s.pid, s.file))
 }
 
+/// a note about a recording: a click opens the file when the body is one, else the Videos folder
 fn say(summary: &str, body: &str) {
-    crate::notify::send(summary, body, None, &[], 0);
+    let file = Path::new(body);
+    let target = file.is_absolute().then_some(file);
+    crate::notify::send_open(summary, body, None, &[], 0, target, &out_dir(&Cfg::load()));
 }
 
 /// видео ложатся в recordDir (пусто — «Видео»); папка снимков им больше не служит
@@ -284,7 +287,7 @@ fn announce_saved(file: &str, cfg: &Cfg) {
         return;
     }
     let actions = vec![("gif".to_string(), crate::tf!("в GIF", "to GIF", "para GIF")), ("share".to_string(), crate::tf!("для мессенджера", "to share", "para compartilhar"))];
-    match crate::notify::send(&saved_title(), file, None, &actions, 20).as_deref() {
+    match crate::notify::send_open(&saved_title(), file, None, &actions, 20, Some(path), &out_dir(cfg)).as_deref() {
         Some("gif") => match crate::convert::make_gif(path, None, None) {
             Ok(p) => say(&crate::tf!("GIF готов", "GIF ready", "GIF pronto"), &p.display().to_string()),
             Err(e) => say(&crate::tf!("GIF не получился", "the GIF failed", "o GIF falhou"), &e),

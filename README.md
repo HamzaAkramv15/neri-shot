@@ -62,15 +62,30 @@ neri-shot ocr FILE                                 # the text of a picture to st
 neri-shot shot -o DIR                              # the overlay as PNG without Wayland
 ```
 
+Everything can be done from the keyboard. `?` (or F1) opens the cheat sheet in the overlay; a hint line under the mode bar shows the keys that fit the moment. Letters go by the physical key, so they work in any keyboard layout. The overlay answers to no key with Alt or Super held, so the compositor's own binds (Super+…, Alt+Tab, Alt+F4, Print, Ctrl+Print) are untouched.
+
 | Keys | |
 |---|---|
-| Space or Enter, Esc | done (copy and save as set below), cancel |
-| Tab, W, F | area, window, screen in turn; the window; the screen under the cursor |
-| 1 … 8 | select, pen, frame, arrow, marker, mosaic, number, colour picker |
-| arrows, Shift+arrows | move the selection by 1 or 10 pixels |
-| Ctrl+C | copy the selection; with nothing selected, the colour under the cursor |
-| Ctrl+S | save as… |
-| Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
+| A, W, S (or F) | area, window, screen (before a region exists); Tab and Shift+Tab go round the three |
+| Space | area: set the first corner, move the second with the arrows, Space again fixes it; window and screen: pick the one under the pointer; with a region: done |
+| arrows, Shift+arrows | without a region: move the pointer by 1 or 10 px (window mode: the previous and next window); with one: move it by 1 or 10 px, kept on its monitor |
+| Ctrl+arrows (Shift: 10 px) | grow or shrink the region from its bottom right corner (at least 4 px) |
+| PgUp, PgDn | the previous and next window |
+| Ctrl+A | the whole monitor |
+| Enter, Esc | done (copy and save as set below); step back (cheat sheet, marks, region), then leave |
+| R or Ctrl+R | record the screen (the region, or the monitor) |
+| T | the timer: 3, 5, 10 s |
+| Ctrl+P | the mouse pointer in the picture on or off (the picture is taken again); setting `pointer` |
+| E | draw on the region (the pen) |
+| V P R A M X N I, or 1 … 8 | select, pen, frame, arrow, marker, mosaic, number, colour picker |
+| [ ], - = | previous and next colour; thinner and thicker |
+| Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Del | undo, redo, remove the last mark |
+| H | hide or show the marks (hidden marks are not saved) |
+| Ctrl+C | copy the region; with nothing selected, the colour under the pointer |
+| Ctrl+S, Ctrl+Shift+S | save to the folder; save as… |
+| O or Ctrl+O | open the screenshots folder |
+| Ctrl+T, Ctrl+Q | text (OCR) or QR code of the region to the clipboard |
+| ? or F1 | the cheat sheet |
 
 ## Settings
 
@@ -90,6 +105,7 @@ neri-shot shot -o DIR                              # the overlay as PNG without 
 | `recordFps` | `0` | recording frame rate: `0` as the screen, `30` or `60` |
 | `recordQuality` | `normal` | recording quality: `normal`, `high` (larger files), `small` |
 | `recordShare` | `false` | after every recording also make a copy under 16 MB for WhatsApp and the like (`name-share.mp4`) |
+| `pointer` | `false` | the mouse pointer is part of the picture (Ctrl+P in the overlay) |
 
 ## Look and themes
 

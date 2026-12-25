@@ -28,13 +28,29 @@ fn image_data(i: &Img) -> Value<'static> {
     }
 }
 
-/// показать уведомление. wait > 0 и есть кнопки — ждать нажатия до wait секунд и вернуть ключ кнопки
+/// the value of the `x-neri-open` hint: where a click on the card goes when this program has no window (the shell opens an
+/// image in the viewer, a file by xdg-open, a folder in the file manager). The target if it is an absolute path, else the fallback folder
+pub fn open_hint(target: Option<&Path>, fallback: &Path) -> Option<String> {
+    let p = target.filter(|p| p.is_absolute()).unwrap_or(fallback);
+    p.is_absolute().then(|| p.to_string_lossy().into_owned())
+}
+
+/// a plain note: a click opens the Pictures folder
 pub fn send(summary: &str, body: &str, thumb: Option<&Img>, actions: &[(String, String)], wait: u64) -> Option<String> {
+    send_open(summary, body, thumb, actions, wait, None, &neri_px::paths::pictures())
+}
+
+/// показать уведомление. wait > 0 и есть кнопки — ждать нажатия до wait секунд и вернуть ключ кнопки;
+/// `open` — что открывает щелчок по карточке (файл), `fallback` — папка, если файла нет
+pub fn send_open(summary: &str, body: &str, thumb: Option<&Img>, actions: &[(String, String)], wait: u64, open: Option<&Path>, fallback: &Path) -> Option<String> {
     let conn = Connection::session().ok()?;
     let p = Proxy::new(&conn, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications").ok()?;
     let mut hints: HashMap<&str, Value> = HashMap::new();
     if let Some(i) = thumb {
         hints.insert("image-data", image_data(i));
+    }
+    if let Some(h) = open_hint(open, fallback) {
+        hints.insert("x-neri-open", Value::from(h));
     }
     let list: Vec<&str> = actions.iter().flat_map(|(k, v)| [k.as_str(), v.as_str()]).collect();
     // подписка до показа: иначе быстрый щелчок можно пропустить
@@ -82,4 +98,19 @@ pub fn pick_save(dir: &Path, name: &str) -> Option<PathBuf> {
     .ok()
     .filter(|o| o.status.success())?;
     String::from_utf8_lossy(&out.stdout).lines().next().map(PathBuf::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_card_opens_the_saved_file_else_the_folder() {
+        let f = Path::new("/home/u/Pictures/Screenshots/neri-1.png");
+        let d = Path::new("/home/u/Pictures");
+        assert_eq!(open_hint(Some(f), d).as_deref(), Some("/home/u/Pictures/Screenshots/neri-1.png"));
+        assert_eq!(open_hint(None, d).as_deref(), Some("/home/u/Pictures"));
+        assert_eq!(open_hint(Some(Path::new("relative.png")), d).as_deref(), Some("/home/u/Pictures"), "a relative path is never offered");
+        assert_eq!(open_hint(None, Path::new("rel")), None);
+    }
 }
