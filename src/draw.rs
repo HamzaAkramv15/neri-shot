@@ -185,6 +185,16 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
             _ => ui.cv.fill(R::new(0, y, w, 1), C(0xff000000).alpha(0.16)),
         }
     }
+    // the key sheet stands alone on a darker veil: nothing of the selection, the bars or the loupe peeks out from behind it
+    if sn.help {
+        ui.cv.fill(R::new(0, 0, w, h), t.bg.alpha(0.3));
+        cheat_sheet(ui, w, h);
+        ui.zone(R::new(0, 0, w, h), Act::Block, Cur::Default);
+        if let Some(bg) = ui.zones.pop() {
+            ui.zones.insert(0, bg);
+        }
+        return;
+    }
     let ph = (started.elapsed().as_millis() / 70) as i32;
     // режим «окно»: окно под курсором
     if sn.mode == Mode::Window && sn.drag.is_none() {
@@ -256,9 +266,6 @@ pub fn draw(ui: &mut Ui, sn: &Snap, loupe_on: bool, started: Instant, out: &str,
             ui.text_center(PX, r, s, t.text);
             ui.anim = true;
         }
-    }
-    if sn.help {
-        cheat_sheet(ui, w, h);
     }
     ui.zone(R::new(0, 0, w, h), Act::Block, Cur::Default);
     // зоны кнопок должны быть поверх «фона»: переставим фон в начало

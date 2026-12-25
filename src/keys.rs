@@ -289,7 +289,7 @@ pub fn sheet() -> Vec<(String, Vec<(&'static str, String)>)> {
                 ("Ctrl+S", crate::tf!("в папку", "save to the folder", "salvar na pasta")),
                 ("Ctrl+Shift+S", crate::tf!("сохранить как…", "save as…", "salvar como…")),
                 ("O  Ctrl+O", crate::tf!("открыть папку снимков", "open the screenshots folder", "abrir a pasta das capturas")),
-                ("Ctrl+T  Ctrl+Q", crate::tf!("текст · QR-код в буфер", "text · QR code to clipboard", "texto · código QR para a área de transferência")),
+                ("Ctrl+T  Ctrl+Q", crate::tf!("текст · QR-код в буфер", "text · QR code to clipboard", "texto · código QR copiados")),
             ],
         ),
         (
