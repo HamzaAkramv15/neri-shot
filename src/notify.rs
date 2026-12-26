@@ -71,12 +71,11 @@ pub fn send_open(summary: &str, body: &str, thumb: Option<&Img>, actions: &[(Str
                         }
                     }
                 }
-                "NotificationClosed" => {
-                    if s.body().deserialize::<(u32, u32)>().is_ok_and(|(n, _)| n == id) {
+                "NotificationClosed"
+                    if s.body().deserialize::<(u32, u32)>().is_ok_and(|(n, _)| n == id) => {
                         let _ = tx.send(None);
                         return;
                     }
-                }
                 _ => {}
             }
         }

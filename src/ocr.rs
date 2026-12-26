@@ -13,6 +13,9 @@ use image::{GrayImage, Luma};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// one recognition try: three sort keys, the png, the page-segmentation mode and the words found
+type Try<'a> = (usize, u8, u32, &'a Path, &'a str, Vec<Word>);
+
 /// слово из TSV tesseract: строка (блок, абзац, строка), рамка, уверенность, текст
 #[derive(Clone, Debug)]
 struct Word {
@@ -352,7 +355,7 @@ fn read(img: &image::DynamicImage, dir: &Path) -> (Vec<(Word, String)>, bool) {
             prepare(img, up).save(&p).ok().map(|_| (up, p))
         })
         .collect();
-    let mut tries: Vec<(usize, u8, u32, &Path, &str, Vec<Word>)> = std::thread::scope(|s| {
+    let mut tries: Vec<Try> = std::thread::scope(|s| {
         let hs: Vec<_> = pngs
             .iter()
             .flat_map(|(up, p)| ["3", "6"].into_iter().map(move |psm| (*up, p, psm)))
