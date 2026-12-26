@@ -51,6 +51,7 @@ pub(crate) fn line(cv: &mut Canvas, a: (i32, i32), b: (i32, i32), size: i32, c: 
 
 /// метка m; координаты экрана → буфер: (p - o) · k. sb — пикселей снимка на точку экрана (масштаб
 /// монитора, бывает дробным: 1.25); на экране k = 1, в файле k = sb
+#[allow(clippy::too_many_arguments)]
 pub fn paint(cv: &mut Canvas, fonts: &mut font::Fonts, m: &Mark, base: &Img, o: (i32, i32), k: f32, sb: f32, on_accent: C) {
     let sc = |v: i32| (v as f32 * k).round() as i32;
     let tr = |p: (i32, i32)| (sc(p.0 - o.0), sc(p.1 - o.1));
