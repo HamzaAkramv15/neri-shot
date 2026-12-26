@@ -185,11 +185,10 @@ pub fn draw(ui: &mut Ui, pk: &PickState, ptr: Option<(i32, i32)>, img: &Img, w: 
         ui.zone(sr, Act::Btn("none"), Cur::Default);
         for (i, c) in pk.history.iter().enumerate() {
             let r = R::new(sr.x + 8 + i as i32 * (sw + 6), sr.y + 8, sw, sw);
-            ui.cv.fill(r, C::hex(*c));
-            ui.cv.outline(r, if i == 0 { C(0xffffffff) } else { t.border }, 1);
+            crate::draw::swatch(ui, r, C::hex(*c), if i == 0 { C(0xffffffff) } else { t.border }, 8);
             if i < 9 {
                 let lum = luminance(*c);
-                ui.cv.text_in(ui.f, PX, R::new(r.x + 3, r.y + 1, 14, 16), &(i + 1).to_string(), if lum > 0.4 { C(0xff000000) } else { C(0xffffffff) });
+                ui.cv.text_center(ui.f, PX, r, &(i + 1).to_string(), if lum > 0.4 { C(0xff000000) } else { C(0xffffffff) });
             }
             ui.zone(r, Act::Btn(BTN[i]), Cur::Pointer);
         }
@@ -235,7 +234,7 @@ fn loupe(ui: &mut Ui, pk: &PickState, img: &Img, px: i32, py: i32, w: i32, h: i3
         for i in 0..n {
             let (sx, sy) = (cx + i - n / 2, cy + j - n / 2);
             let c = if sx >= 0 && sy >= 0 && sx < img.w && sy < img.h { C(img.px[(sy * img.w + sx) as usize] | 0xff000000) } else { C::hex(0) };
-            ui.cv.set(R::new(x + i * z, y + j * z, z, z), c);
+            crate::draw::magnify_cell(ui, R::new(x + i * z, y + j * z, z, z), R::new(x, y, side, side), 8, c);
         }
     }
     for i in 1..n {
@@ -247,8 +246,7 @@ fn loupe(ui: &mut Ui, pk: &PickState, img: &Img, px: i32, py: i32, w: i32, h: i3
     ui.cv.outline(c0, C(0xffffffff), 1);
     let col = sample(img, px, py, w, h);
     let sw = R::new(x, y + side + 8, 22, 22);
-    ui.cv.fill(sw, C::hex(col));
-    ui.cv.outline(sw, t.border, 1);
+    crate::draw::swatch(ui, sw, C::hex(col), t.border, 6);
     ui.cv.text_in(ui.f, PX, R::new(x + 30, y + side + 6, side - 30, 22), &format(col, pk.fmt), t.text);
     ui.cv.text_in(ui.f, PX, R::new(x, y + side + 34, side, 18), &format!("{px}, {py}  ·  {}", pk.fmt.key()), t.text_faint);
 }
