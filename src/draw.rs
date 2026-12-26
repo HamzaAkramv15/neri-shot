@@ -300,6 +300,29 @@ fn read_card(ui: &mut Ui, n: Note, w: i32, h: i32) {
     }
 }
 
+/// one cell of a magnified grid: in the Orbit look the grid's corners follow a rounded shape (`whole` is the grid's box), so a square pixel
+/// block never pokes out of the rounded plate under it; elsewhere a plain block
+/// a colour chip: a rounded square with a rim in Orbit, the hard box elsewhere
+pub(crate) fn swatch(ui: &mut Ui, r: R, fill: C, rim: C, rad: i32) {
+    if neri_px::orbit::on() {
+        ui.cv.plate(r, rad, &neri_px::shape::Coat::fill(fill).with_border(rim, 1));
+    } else {
+        ui.cv.fill(r, fill);
+        ui.cv.outline(r, rim, 1);
+    }
+}
+
+pub(crate) fn magnify_cell(ui: &mut Ui, cell: R, whole: R, rad: i32, c: C) {
+    let (n, z) = (cell.x - whole.x, cell.y - whole.y);
+    let edge = cell.x == whole.x || cell.y == whole.y || cell.right() == whole.right() || cell.bottom() == whole.bottom();
+    if !neri_px::orbit::on() || !edge {
+        ui.cv.set(cell, c);
+        return;
+    }
+    let rr = neri_px::shape::RRect::new(0.0, 0.0, whole.w as f32, whole.h as f32, rad as f32);
+    ui.cv.shape(cell, c, move |x, y| rr.dist(x + n as f32, y + z as f32));
+}
+
 pub(crate) fn loupe(ui: &mut Ui, img: &Img, px: i32, py: i32, w: i32, h: i32) {
     let t = ui.t;
     let n = 15; // клеток по стороне
@@ -323,7 +346,7 @@ pub(crate) fn loupe(ui: &mut Ui, img: &Img, px: i32, py: i32, w: i32, h: i32) {
             let sx = cx + i - n / 2;
             let sy = cy + j - n / 2;
             let c = if sx >= 0 && sy >= 0 && sx < img.w && sy < img.h { C(img.px[(sy * img.w + sx) as usize] | 0xff000000) } else { C::hex(0x000000) };
-            ui.cv.set(R::new(x + i * z, y + j * z, z, z), c);
+            magnify_cell(ui, R::new(x + i * z, y + j * z, z, z), R::new(x, y, side, side), 8, c);
         }
     }
     // сетка и центральная клетка
@@ -335,8 +358,7 @@ pub(crate) fn loupe(ui: &mut Ui, img: &Img, px: i32, py: i32, w: i32, h: i32) {
     ui.cv.outline(R::new(c0.x - 1, c0.y - 1, z + 2, z + 2), C::hex(0x0b0909), 1);
     ui.cv.outline(c0, C(0xffffffff), 1);
     let col = if cx >= 0 && cy >= 0 && cx < img.w && cy < img.h { img.px[(cy * img.w + cx) as usize] & 0xffffff } else { 0 };
-    ui.cv.fill(R::new(x, y + side + 8, 14, 14), C::hex(col));
-    ui.cv.outline(R::new(x, y + side + 8, 14, 14), t.border, 1);
+    swatch(ui, R::new(x, y + side + 8, 14, 14), C::hex(col), t.border, 4);
     ui.cv.text_in(ui.f, PX, R::new(x + 20, y + side + 4, side - 20, 22), &format!("#{col:06x}"), t.text);
     ui.cv.text_in(ui.f, PX, R::new(x, y + side + 24, side, 20), &format!("{px}, {py}"), t.text_faint);
 }
@@ -408,9 +430,17 @@ pub(crate) fn cheat_sheet(ui: &mut Ui, w: i32, h: i32) {
         ui.text_in(PX, R::new(x, *y, col_w, 20), title, t.red);
         *y += 26;
         for (k, what) in rows {
-            let kr = R::new(x, *y, ui.w(PX, k) + 14, 20);
+            let arrows = k.contains('←');
+            let kr = R::new(x, *y, if arrows { 4 * 16 + 18 } else { ui.w(PX, k) + 14 }, 20);
             neri_px::orbit::panel(ui, kr, true, &BoxStyle::new(t.surface_hi.alpha(0.9), t.border));
-            ui.text_center(PX, kr, k, t.text);
+            if arrows {
+                // the four arrow keys: line glyphs (the text font has no arrows of its own)
+                for (n, g) in ["arrow-left", "arrow-right", "arrow-up", "arrow-down"].iter().enumerate() {
+                    ui.cv.icon_st(g, R::new(kr.x + 9 + n as i32 * 16, kr.y, 16, kr.h), 12, t.text, neri_px::vicon::St::FULL);
+                }
+            } else {
+                ui.text_center(PX, kr, k, t.text);
+            }
             let lx = x + kw.max(kr.w + 8);
             ui.text_in(PX, R::new(lx, *y, x + col_w - lx, 20), what, t.text_dim);
             *y += row;
@@ -453,6 +483,19 @@ pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {
     for (i, c) in colors.iter().enumerate() {
         let cr = R::new(bx + 2, by + 6, 18, 18);
         let hov = ui.hover(cr);
+        if neri_px::orbit::on() {
+            // Orbit: a round swatch (18 px disc: a true circle) with a dark rim, the chosen one wears a ring in the accent
+            let k = neri_px::orbit::tok(ui);
+            if sn.color == i {
+                ui.cv.round_ring(R::new(cr.x - 3, cr.y - 3, cr.w + 6, cr.h + 6), (cr.w + 6) / 2, 2, k.roles.accent);
+            } else if hov {
+                ui.cv.round_ring(R::new(cr.x - 2, cr.y - 2, cr.w + 4, cr.h + 4), (cr.w + 4) / 2, 1, k.border.glass_hover);
+            }
+            ui.cv.plate(cr, cr.w / 2, &neri_px::shape::Coat::fill(*c).with_border(C::hex(0x0b0909).alpha(0.8), 1));
+            ui.zone(R::new(cr.x - 2, cr.y - 4, 22, 26), Act::Btn(COLOR_ACTS[i]), Cur::Pointer);
+            bx += 22;
+            continue;
+        }
         if sn.color == i {
             ui.cv.outline(R::new(cr.x - 3, cr.y - 3, cr.w + 6, cr.h + 6), t.ember, 2);
         } else if hov {
@@ -472,7 +515,13 @@ pub(crate) fn toolbar(ui: &mut Ui, sn: &Snap, sel: R, w: i32, h: i32) {
         let on = sn.size == [2, 4, 8][k];
         neri_px::orbit::btn(ui, br, "", "", Tone::Ghost, on, true, Act::Btn(["s:2", "s:4", "s:8"][k]));
         let d = sz.max(2);
-        ui.cv.fill(R::new(br.x + (bs - d) / 2, br.y + (bs - d) / 2, d, d), if on { C(0xffffffff) } else { t.text_dim });
+        let dot = R::new(br.x + (bs - d) / 2, br.y + (bs - d) / 2, d, d);
+        let ink = if on { C(0xffffffff) } else { t.text_dim };
+        if neri_px::orbit::on() {
+            ui.cv.rounded(dot, d / 2, ink); // even diameters in an even button: a true, centred circle
+        } else {
+            ui.cv.fill(dot, ink);
+        }
         bx += bs + 2;
     }
     bx += 4;
